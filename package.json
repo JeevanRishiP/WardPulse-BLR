@@ -1,0 +1,19 @@
+{
+  "name": "wardpulse-blr",
+  "version": "1.0.0",
+  "description": "WardPulse BLR - Bengaluru Civic Issue Reporting, Ward Assignment & SLA Escalation Platform (MERN, CIA3)",
+  "private": true,
+  "type": "module",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "node server/index.js",
+    "build": "cd client && npm install && npm run build",
+    "start": "node server/index.js",
+    "seed": "node server/seed.js",
+    "test:api": "node server/tests/verify.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}
