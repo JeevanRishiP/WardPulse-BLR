@@ -6,9 +6,10 @@ A full-stack MERN (MongoDB, Express.js, React, Node.js) web application built fo
 
 ## Live Demo
 
-**[PASTE_RENDER_URL_HERE]**
+**Vercel:** https://wardpulse-bengaluru.vercel.app  
+**Render:** [PASTE_RENDER_URL_HERE]
 
-Deployed as a single Render Web Service (zero CORS, single-origin Express + Vite build).
+The same Express + React build ships as a single origin. On Vercel, `/api/*` runs as a serverless function and every other route serves the Vite SPA; on Render, Express serves `client/dist` directly. Both paths use the same MongoDB database and JWT secret.
 
 ## Seeded Demo Credentials
 
@@ -27,7 +28,7 @@ All demo accounts share password `Demo@123`.
 
 - **Server**: Node.js ESM, Express 4 (`^4.21.0`), Mongoose, bcryptjs (cost 10), jsonwebtoken, dotenv
 - **Client**: Vite, React 18, Tailwind CSS, React Router DOM, Lucide icons
-- **Deploy**: Render (single Node Web Service, `render.yaml`)
+- **Deploy**: Vercel (serverless API + static SPA) or Render (single Node Web Service, `render.yaml`)
 
 ## Repository Layout
 
@@ -37,9 +38,12 @@ All demo accounts share password `Demo@123`.
 ├── .env.example              # Environment variable template
 ├── .env                      # Local env (create from .env.example; gitignored)
 ├── .gitignore                # Ignores node_modules, .env, client/dist
+├── vercel.json               # Serverless API rewrite + SPA fallback
+├── api/
+│   └── index.js              # Vercel handler → Express app
 ├── render.yaml               # Render single Web Service config
 ├── DOCUMENTATION.md          # Full submission documentation (5 roles)
-├── TEST_REPORT.md            # Auto-generated test results (gitignored)
+├── TEST_REPORT.md            # Auto-generated test results (committed after a run)
 ├── server/
 │   ├── index.js              # Express entry, health, routes, SPA fallback
 │   ├── seed.js               # Idempotent seed script
@@ -56,7 +60,7 @@ All demo accounts share password `Demo@123`.
 │       └── verify.mjs        # Zero-dependency RBAC + lifecycle tests
 └── client/
     ├── index.html
-    ├── vite.config.js        # /api proxy → http://localhost:5000
+    ├── vite.config.js        # /api proxy → http://localhost:$PORT (root .env, default 5000)
     ├── tailwind.config.js
     ├── postcss.config.js
     └── src/
@@ -102,21 +106,32 @@ Creates 4 demo accounts and 8 Bengaluru civic issues (idempotent — safe to re-
 
 ### 4. Run the app
 
-**Development** (server on :5000, Vite dev proxying `/api`):
+**Development** (Express on the `PORT` from `.env`, Vite dev proxying `/api`):
 
 ```bash
 npm run dev
 ```
 
-Then open `http://localhost:5173` (Vite) — the Vite dev server proxies `/api` to `http://localhost:5000`.
+Then open `http://localhost:5173`. The Vite dev server reads `PORT` from the root `.env` and proxies `/api` to that Express server.
 
 **Production-style single origin** (Express serves `client/dist`):
 
 ```bash
 npm run build
 npm start
-# open http://localhost:5000
+# open http://localhost:5000 (or your configured PORT)
 ```
+
+## Deploy on Vercel
+
+The repo includes `vercel.json` and `api/index.js`, so Vercel builds the client and serves the Express API as a serverless function:
+
+1. Import `JeevanRishiP/WardPulse-BLR` into Vercel (Framework: **Vite**, root directory: repo root).
+2. Add environment variables: `MONGO_URI`, `JWT_SECRET`, `NODE_ENV=production`. (`PORT` is not used on Vercel.)
+3. Deploy. Build command `npm run build` and output directory `client/dist` are already configured.
+4. Alias the production deployment to `wardpulse-bengaluru.vercel.app`.
+
+If the alias returns `DEPLOYMENT_NOT_FOUND`, the Vercel project or alias no longer exists — re-import the repo and redeploy with the environment variables above.
 
 ## Root Scripts
 
@@ -133,16 +148,21 @@ npm start
 ```bash
 # Requires a valid MONGO_URI in .env
 npm run seed
-npm start   # (in one terminal, keep running)
-npm run test:api   # (in another terminal)
+npm run test:api   # starts its own server on $PORT; keep that port free
+```
+
+If your dev server is already using `PORT`, run the suite on a free port:
+
+```bash
+PORT=5055 npm run test:api
 ```
 
 `npm run test:api` starts/stops its own server instance, runs 10 end-to-end checks (health, 401/403 RBAC, registration privilege-escalation block, login, full civic lifecycle create→upvote→assign→resolve, admin stats, cleanup), prints a summary, and writes `TEST_REPORT.md`.
 
 ## Architecture Summary
 
-- **Single-origin production**: Express serves `client/dist` as static files and returns `client/dist/index.html` for every non-`/api/*` route → one Render Web Service, zero CORS.
-- **Dev proxy**: Vite proxies `/api` → `http://localhost:5000`.
+- **Single-origin production**: Express serves `client/dist` as static files and returns `client/dist/index.html` for every non-`/api/*` route → one Render Web Service, zero CORS. On Vercel, the same app runs through a cached-connection serverless handler.
+- **Dev proxy**: Vite proxies `/api` → `http://localhost:$PORT` using the root `.env`.
 - **Auth**: JWT access tokens (7-day expiry) via `Authorization: Bearer`; passwords hashed with bcryptjs cost 10.
 - **RBAC**: `protect` (401) + `authorize(...roles)` (403); public registration forces `role='citizen'`; officials can only transition assigned issues.
 

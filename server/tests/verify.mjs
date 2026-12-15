@@ -1,6 +1,9 @@
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 /**
  * WardPulse BLR - Automated RBAC & Lifecycle Test Suite
@@ -32,8 +35,8 @@ function record(name, status, detail = '') {
 
 async function req(path, opts = {}) {
   const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
     ...opts,
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
     body: opts.body && typeof opts.body === 'object' && !(opts.body instanceof FormData)
       ? JSON.stringify(opts.body)
       : opts.body,
@@ -135,7 +138,7 @@ async function run() {
 
   // ---------- Check 3: Registration blocks privilege escalation ----------
   try {
-    const r = await req('/auth/register', {
+    const r = await req('/api/auth/register', {
       method: 'POST',
       body: { name: 'Escalation Tester', email: testUserEmail, password: 'Test@12345', role: 'admin' },
     });
@@ -148,17 +151,17 @@ async function run() {
 
   // ---------- Check 4: Login for Citizen, Official, Admin ----------
   try {
-    const c = await req('/auth/login', { method: 'POST', body: CITIZEN });
+    const c = await req('/api/auth/login', { method: 'POST', body: CITIZEN });
     assert.strictEqual(c.status, 200);
     citizenToken = c.data.token;
     citizenId = c.data.user._id;
 
-    const o = await req('/auth/login', { method: 'POST', body: OFFICIAL });
+    const o = await req('/api/auth/login', { method: 'POST', body: OFFICIAL });
     assert.strictEqual(o.status, 200);
     officialToken = o.data.token;
     officialId = o.data.user._id;
 
-    const a = await req('/auth/login', { method: 'POST', body: ADMIN });
+    const a = await req('/api/auth/login', { method: 'POST', body: ADMIN });
     assert.strictEqual(a.status, 200);
     adminToken = a.data.token;
     adminId = a.data.user._id;
@@ -170,7 +173,7 @@ async function run() {
 
   // ---------- Check 5: Citizen calling GET /api/admin/stats -> 403 ----------
   try {
-    const r = await req('/admin/stats', { headers: authHeaders(citizenToken) });
+    const r = await req('/api/admin/stats', { headers: authHeaders(citizenToken) });
     assert.strictEqual(r.status, 403);
     record('5. Citizen calling GET /api/admin/stats returns 403', 'PASS');
   } catch (e) {
@@ -180,7 +183,7 @@ async function run() {
   // Create a test issue for lifecycle + RBAC checks (as citizen)
   let createdIssueId = null;
   try {
-    const r = await req('/issues', {
+    const r = await req('/api/issues', {
       method: 'POST',
       headers: authHeaders(citizenToken),
       body: {
@@ -205,7 +208,7 @@ async function run() {
   // ---------- Check 6: Citizen calling PATCH /api/issues/:id/assign -> 403 ----------
   try {
     if (!createdIssueId) throw new Error('no test issue created');
-    const r = await req(`/issues/${createdIssueId}/assign`, {
+    const r = await req(`/api/issues/${createdIssueId}/assign`, {
       method: 'PATCH',
       headers: authHeaders(citizenToken),
       body: { officialId },
@@ -219,7 +222,7 @@ async function run() {
   // ---------- Check 7: Official calling PATCH /api/issues/:id/assign -> 403 ----------
   try {
     if (!createdIssueId) throw new Error('no test issue created');
-    const r = await req(`/issues/${createdIssueId}/assign`, {
+    const r = await req(`/api/issues/${createdIssueId}/assign`, {
       method: 'PATCH',
       headers: authHeaders(officialToken),
       body: { officialId },
@@ -236,7 +239,7 @@ async function run() {
 
     // 8a. Citizen upvotes -> 200
     {
-      const r = await req(`/issues/${createdIssueId}/upvote`, {
+      const r = await req(`/api/issues/${createdIssueId}/upvote`, {
         method: 'PATCH',
         headers: authHeaders(citizenToken),
       });
@@ -245,7 +248,7 @@ async function run() {
 
     // 8b. Admin assigns to official -> 200
     {
-      const r = await req(`/issues/${createdIssueId}/assign`, {
+      const r = await req(`/api/issues/${createdIssueId}/assign`, {
         method: 'PATCH',
         headers: authHeaders(adminToken),
         body: { officialId },
@@ -259,7 +262,7 @@ async function run() {
 
     // 8c. Official moves to In Progress -> 200
     {
-      const r = await req(`/issues/${createdIssueId}/status`, {
+      const r = await req(`/api/issues/${createdIssueId}/status`, {
         method: 'PATCH',
         headers: authHeaders(officialToken),
         body: { status: 'In Progress', resolutionNote: 'Started work on the issue' },
@@ -270,7 +273,7 @@ async function run() {
 
     // 8d. Official moves to Resolved with resolution note -> 200
     {
-      const r = await req(`/issues/${createdIssueId}/status`, {
+      const r = await req(`/api/issues/${createdIssueId}/status`, {
         method: 'PATCH',
         headers: authHeaders(officialToken),
         body: { status: 'Resolved', resolutionNote: 'Issue resolved and verified' },
@@ -287,7 +290,7 @@ async function run() {
 
   // ---------- Check 9: Admin stats returns accurate counts ----------
   try {
-    const r = await req('/admin/stats', { headers: authHeaders(adminToken) });
+    const r = await req('/api/admin/stats', { headers: authHeaders(adminToken) });
     assert.strictEqual(r.status, 200);
     assert.ok(typeof r.data.totalIssues === 'number');
     assert.ok(Array.isArray(r.data.byStatus));

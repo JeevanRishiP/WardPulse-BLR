@@ -81,7 +81,7 @@ Koramangala, Indiranagar, Whitefield, Yelahanka, Jayanagar, Malleswaram, HSR Lay
 |----|-------------|
 | NF1 | Express 4 (pinned `^4.21.0`); no Express 5 (SPA PathError avoidance). |
 | NF2 | Single-origin production: Express serves `client/dist`, SPA fallback `index.html`. |
-| NF3 | Dev proxy: Vite proxies `/api` → `http://localhost:5000`. |
+| NF3 | Dev proxy: Vite reads `PORT` from the root `.env` and proxies `/api` → `http://localhost:$PORT` (default 5000). |
 | NF4 | Env-driven: `MONGO_URI`, `JWT_SECRET`, `PORT` via dotenv. |
 | NF5 | Passwords hashed with `bcryptjs` cost 10; never stored/returned plain. |
 | NF6 | JWT access tokens (7-day expiry); `Authorization: Bearer` header. |
@@ -116,7 +116,7 @@ Koramangala, Indiranagar, Whitefield, Yelahanka, Jayanagar, Malleswaram, HSR Lay
 
 ```mermaid
 graph TD
-    User[Browser / Mobile] -->|HTTPS /api + SPA| LB[(Render Web Service)]
+    User[Browser / Mobile] -->|HTTPS /api + SPA| LB[(Vercel Serverless / Render Web Service)]
     LB --> Express[Express 4 + Node.js ESM]
     Express --> Mongoose[Mongoose ODM]
     Mongoose --> MongoDB[(MongoDB Atlas)]
@@ -317,16 +317,17 @@ erDiagram
 
 ### Deployment Architecture
 
-- **Single Render Web Service** (single-origin). `render.yaml` at root.
+- **Vercel (primary)**: `vercel.json` rewrites `/api/*` to the `api/index.js` serverless handler and serves the built SPA for all other routes. Set `MONGO_URI`, `JWT_SECRET`, `NODE_ENV=production`.
+- **Render (alternative)**: single Web Service via `render.yaml` (single-origin; zero CORS).
 - `buildCommand: npm install && npm run build` — installs server + client deps, builds Vite to `client/dist`.
 - `startCommand: npm start` — runs `node server/index.js`.
 - In production (`NODE_ENV=production`), Express serves `client/dist` statically and returns `index.html` for all non-`/api/*` routes (SPA fallback).
-- Zero CORS issues: API and SPA share the same origin.
-- Dev: `npm run dev` starts server on `PORT` (default 5000); Vite dev server proxies `/api` → `http://localhost:5000`.
+- Zero CORS issues: API and SPA share the same origin on both platforms.
+- Dev: `npm run dev` starts server on `PORT` (default 5000); Vite reads the root `.env` and proxies `/api` to that same port.
 
 ### Demo Walkthrough Script
 
-1. **Deploy** to Render via `render.yaml`; set `MONGO_URI` and `JWT_SECRET` in the Render dashboard.
+1. **Deploy** to Vercel (import the repo, set `MONGO_URI`, `JWT_SECRET`, `NODE_ENV=production`) or Render via `render.yaml`; set the same variables in the dashboard.
 2. **Seed** the database: `npm run seed` (creates 4 demo accounts + 8 Bengaluru issues).
 3. **Citizen**: Click "Demo Citizen" on the login page → lands on Citizen Dashboard → report a new issue → upvote an issue → filter by ward/category/status.
 4. **Ward Official**: Click "Demo Ward Official" → Official Dashboard → view assigned queue → move an issue `Open → In Progress → Resolved` with a resolution note.
