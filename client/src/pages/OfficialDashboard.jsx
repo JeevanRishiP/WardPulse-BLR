@@ -2,16 +2,72 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { api } from '@/api';
-import { ShieldAlert, List, CheckCircle2, Building2, Clock, User as UserIcon, RefreshCw, ArrowRight, MoreHorizontal } from 'lucide-react';
-import { PremiumButton, PremiumCard, PremiumBadge, StatCard } from '@/components/ui';
+import {
+  ShieldCheck,
+  CheckCircle2,
+  Clock,
+  User as UserIcon,
+  RefreshCw,
+  ArrowRight,
+  MapPin,
+  Tag,
+  ListChecks,
+  Gauge,
+  Timer,
+  CircleDot,
+  Check,
+  X,
+  Lock,
+  Inbox,
+} from 'lucide-react';
+import {
+  PremiumButton,
+  PremiumCard,
+  PremiumBadge,
+  PremiumTextarea,
+  StatCard,
+  EmptyState,
+  cx,
+} from '@/components/ui';
 
-const statusStyle = (s) => ({
-  Open: 'badge-open',
-  'In Progress': 'badge-inprogress',
-  Resolved: 'badge-resolved',
-}[s] || 'badge-open');
+const NEXT_STATUS = { Open: 'In Progress', 'In Progress': 'Resolved', Resolved: null };
+const STATUS_ORDER = ['Open', 'In Progress', 'Resolved'];
+const STATUS_RAIL = {
+  Open: 'bg-blue-400/70',
+  'In Progress': 'bg-sand-400',
+  Resolved: 'bg-lime-400',
+};
 
-const nextStatus = { Open: 'In Progress', 'In Progress': 'Resolved', Resolved: null };
+const timeAgo = (iso) => {
+  if (!iso) return 'just now';
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+
+function StatusSteps({ status }) {
+  const current = STATUS_ORDER.indexOf(status);
+  return (
+    <div className="flex items-center gap-1" aria-label={`Status: ${status}`}>
+      {STATUS_ORDER.map((step, index) => (
+        <span
+          key={step}
+          title={step}
+          className={cx(
+            'h-1 w-6 rounded-full transition-colors duration-300',
+            index <= current ? 'bg-lime-400' : 'bg-white/[0.09]'
+          )}
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function OfficialDashboard() {
   const { user } = useAuth();
@@ -32,15 +88,13 @@ export default function OfficialDashboard() {
     try {
       const data = await api.get('/issues');
       const mine = data.filter(
-        (i) =>
-          i.assignedTo &&
-          (typeof i.assignedTo === 'object' ? i.assignedTo._id : i.assignedTo) ===
+        (issue) =>
+          issue.assignedTo &&
+          (typeof issue.assignedTo === 'object' ? issue.assignedTo._id : issue.assignedTo) ===
             user._id
       );
-      const ward = allWard
-        ? data.filter((i) => i.ward === user.ward)
-        : mine;
-      setIssues(ward.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+      const scoped = allWard ? data.filter((issue) => issue.ward === user.ward) : mine;
+      setIssues(scoped.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
     } catch (e) {
       show(e.message || 'Failed to load queue', 'error');
     } finally {
@@ -49,194 +103,331 @@ export default function OfficialDashboard() {
   };
 
   const counts = {
-    Open: issues.filter((i) => i.status === 'Open').length,
-    'In Progress': issues.filter((i) => i.status === 'In Progress').length,
-    Resolved: issues.filter((i) => i.status === 'Resolved').length,
+    Open: issues.filter((issue) => issue.status === 'Open').length,
+    'In Progress': issues.filter((issue) => issue.status === 'In Progress').length,
+    Resolved: issues.filter((issue) => issue.status === 'Resolved').length,
   };
+  const closureRate = issues.length
+    ? Math.round((counts.Resolved / issues.length) * 100)
+    : 0;
 
   const handleTransition = async (id) => {
-    const issue = issues.find((i) => i._id === id);
+    const issue = issues.find((item) => item._id === id);
     if (!issue) return;
-    const next = nextStatus[issue.status];
+    const next = NEXT_STATUS[issue.status];
     if (!next) return;
 
     if (next === 'Resolved' && !resolutionNote.trim()) {
-      show('A resolution note is required before marking an issue as Resolved', 'error');
+      show('Add a resolution note before closing this case', 'error');
       setPendingResolveId(id);
       return;
     }
 
-    setUpdating({ ...updating, [id]: true });
+    setUpdating((prev) => ({ ...prev, [id]: true }));
     try {
       const updated = await api.patch(`/issues/${id}/status`, {
         status: next,
         resolutionNote: next === 'Resolved' ? resolutionNote.trim() : undefined,
       });
-      setIssues((prev) => prev.map((i) => (i._id === id ? updated : i)));
+      setIssues((prev) => prev.map((item) => (item._id === id ? updated : item)));
       if (next === 'Resolved') {
         setResolutionNote('');
         setPendingResolveId(null);
       }
-      show(`Status updated to ${next}`, 'success');
+      show(next === 'Resolved' ? 'Case closed with a note' : 'Work started — moved to In Progress', 'success');
     } catch (e) {
       show(e.message || 'Status update failed', 'error');
     } finally {
-      setUpdating({ ...updating, [id]: false });
+      setUpdating((prev) => ({ ...prev, [id]: false }));
     }
   };
 
-  const kpis = [
-    { label: 'Assigned Open', value: counts.Open, icon: Clock, color: 'text-blue-400', trend: 12, trendLabel: 'vs last week' },
-    { label: 'In Progress', value: counts['In Progress'], icon: List, color: 'text-amber-400', trend: -5, trendLabel: 'vs last week' },
-    { label: 'Resolved', value: counts.Resolved, icon: CheckCircle2, color: 'text-emerald-400', trend: 18, trendLabel: 'vs last week' },
-  ];
+  const cancelResolve = () => {
+    setPendingResolveId(null);
+    setResolutionNote('');
+  };
+
+  const isAssignedToMe = (issue) =>
+    issue.assignedTo &&
+    (typeof issue.assignedTo === 'object' ? issue.assignedTo._id : issue.assignedTo) === user._id;
+
+  const reportedName = (issue) =>
+    issue.reportedBy && typeof issue.reportedBy === 'object'
+      ? issue.reportedBy.name
+      : 'A citizen';
 
   return (
-    <div className="space-y-8">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in slide-up duration-500">
-        <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Ward Official Dashboard</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            Manage issues assigned to you in{' '}
-            <span className="font-medium text-slate-200">{user.ward}</span> ward
+    <div className="space-y-6">
+      {/* ---------------- Header ---------------- */}
+      <header className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div className="animate-in">
+          <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="dot-live" />
+            Ward official
+            <span className="text-mist-600">·</span>
+            {user?.ward}
+            <span className="text-mist-600">·</span>
+            {issues.length} in queue
+          </p>
+          <h1 className="display mt-4 text-[42px] leading-[0.95] md:text-[56px]">
+            The ward <em>desk.</em>
+          </h1>
+          <p className="mt-3 max-w-md text-[13px] leading-relaxed text-mist-400">
+            Assignments, transitions and closures — every action is timestamped against your
+            name.
           </p>
         </div>
-        <PremiumButton
-          variant="outline"
-          onClick={loadQueue}
-          disabled={loading}
-          iconLeft={{ component: RefreshCw, className: '' }}
-        >
-          {loading ? 'Refreshing...' : 'Refresh queue'}
-        </PremiumButton>
+
+        <div className="flex items-center gap-2 animate-in stagger-1">
+          <PremiumButton
+            variant="outline"
+            iconLeft={RefreshCw}
+            onClick={loadQueue}
+            disabled={loading}
+          >
+            {loading ? 'Syncing…' : 'Refresh queue'}
+          </PremiumButton>
+        </div>
       </header>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {kpis.map((k) => (
-          <StatCard key={k.label} {...k} />
-        ))}
+      {/* ---------------- KPIs ---------------- */}
+      <div className="grid grid-cols-2 gap-3 desk:grid-cols-4">
+        <StatCard
+          label="In queue"
+          value={issues.length}
+          icon={ListChecks}
+          hint={allWard ? `All ${user?.ward} cases` : 'Assigned to you'}
+          className="animate-in"
+        />
+        <StatCard
+          label="Open"
+          value={counts.Open}
+          icon={CircleDot}
+          hint="Not started yet"
+          className="animate-in stagger-1"
+        />
+        <StatCard
+          label="In progress"
+          value={counts['In Progress']}
+          icon={Timer}
+          hint="Active with the ward"
+          className="animate-in stagger-2"
+        />
+        <StatCard
+          inverse
+          label="Closure rate"
+          value={`${closureRate}%`}
+          icon={Gauge}
+          hint={`${counts.Resolved} of ${issues.length} cases resolved`}
+          className="animate-in stagger-3"
+        />
       </div>
 
-      <PremiumCard className="animate-in slide-up duration-500 delay-100">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2">
-            <ShieldAlert size={18} strokeWidth={2} className="text-amber-400" />
-            <span className="font-semibold text-slate-200">
-              {allWard ? `All ${user.ward} issues (read-only)` : 'My assigned queue'}
-            </span>
-          </div>
+      {/* ---------------- Controls ---------------- */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="segmented">
           <button
-            onClick={() => setAllWard((v) => !v)}
-            className="px-4 py-2 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:border-slate-500 hover:text-white transition-all duration-200"
+            type="button"
+            data-active={!allWard}
+            onClick={() => setAllWard(false)}
           >
-            {allWard ? 'My assigned only' : 'View all ward issues'}
+            <ShieldCheck size={13} />
+            Assigned to me
+          </button>
+          <button
+            type="button"
+            data-active={allWard}
+            onClick={() => setAllWard(true)}
+          >
+            <MapPin size={13} />
+            All {user?.ward} issues
           </button>
         </div>
+        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-mist-500">
+          {allWard ? 'Read-only for unassigned cases' : 'Only your queue is actionable'}
+        </p>
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="table-premium">
-            <thead>
-              <tr>
-                <th className="w-1/3">Issue</th>
-                <th>Ward</th>
-                <th>Severity</th>
-                <th className="text-center">Status</th>
-                <th>Reported by</th>
-                <th className="text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {issues.map((issue) => {
-                const assigned =
-                  issue.assignedTo &&
-                  (typeof issue.assignedTo === 'object' ? issue.assignedTo._id : issue.assignedTo) ===
-                    user._id;
-                const next = nextStatus[issue.status];
-                const canTransition = assigned && next;
-                return (
-                  <tr
-                    key={issue._id}
-                    className="group hover:bg-slate-800/30 transition-colors"
-                  >
-                    <td className="py-4">
-                      <div className="font-medium text-slate-200 text-sm">{issue.title}</div>
-                      <div className="text-[11px] text-slate-500 mt-1">{issue.landmark}</div>
-                    </td>
-                    <td className="py-4 text-slate-300 text-sm">{issue.ward}</td>
-                    <td className="py-4 text-slate-300 text-sm">{issue.severity}</td>
-                    <td className="py-4 text-center">
-                      <PremiumBadge type={issue.status} className="text-xs" />
-                    </td>
-                    <td className="py-4 text-slate-300 text-sm">
-                      {issue.reportedBy
-                        ? typeof issue.reportedBy === 'object'
-                          ? issue.reportedBy.name
-                          : 'A citizen'
-                        : 'A citizen'}
-                    </td>
-                    <td className="py-4 text-right">
-                      {!assigned ? (
-                        <span className="text-[11px] text-slate-500">Read-only</span>
+      {/* ---------------- Queue ---------------- */}
+      <div className="space-y-3">
+        {loading &&
+          Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="panel p-5">
+              <div className="flex gap-2">
+                <div className="skeleton h-5 w-16" />
+                <div className="skeleton h-5 w-14" />
+              </div>
+              <div className="skeleton mt-4 h-4 w-1/2" />
+              <div className="skeleton mt-3 h-3 w-3/4" />
+              <div className="skeleton mt-5 h-9 w-40" />
+            </div>
+          ))}
+
+        {!loading &&
+          issues.map((issue, index) => {
+            const assigned = isAssignedToMe(issue);
+            const next = NEXT_STATUS[issue.status];
+            const canTransition = assigned && next;
+            const busy = updating[issue._id];
+            const resolving = pendingResolveId === issue._id;
+
+            return (
+              <article
+                key={issue._id}
+                className="panel panel-hover relative overflow-hidden animate-in"
+                style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
+              >
+                <span
+                  className={cx(
+                    'absolute inset-y-0 left-0 w-[3px]',
+                    STATUS_RAIL[issue.status] || STATUS_RAIL.Open
+                  )}
+                />
+
+                <div className="grid gap-5 p-5 pl-6 desk:grid-cols-[1fr_230px]">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <PremiumBadge type={issue.status} />
+                      <PremiumBadge type={issue.severity} />
+                      {assigned ? (
+                        <span className="badge-premium badge-lime">Yours</span>
                       ) : (
-                        <div className="flex flex-col gap-2">
-                          {updating[issue._id] ? (
-                            <PremiumButton variant="outline" className="w-full py-2 text-xs" disabled>
-                              Updating...
-                            </PremiumButton>
-                          ) : pendingResolveId === issue._id ? (
-                            <>
-                              <PremiumInput
-                                label="Resolution note (required)"
-                                value={resolutionNote}
-                                onChange={(e) => setResolutionNote(e.target.value)}
-                                placeholder="Enter resolution note..."
-                                className="w-full"
-                              />
-                              <PremiumButton
-                                variant="emerald"
-                                className="w-full py-2.5 text-xs"
-                                disabled={updating[issue._id] || !resolutionNote.trim()}
-                                onClick={() => handleTransition(issue._id)}
-                                iconRight={{ component: ArrowRight, className: 'ml-1' }}
-                              >
-                                Confirm Resolved
-                              </PremiumButton>
-                            </>
-                          ) : canTransition ? (
-                            <PremiumButton
-                              variant="emerald"
-                              className="w-full py-2.5 text-xs"
-                              onClick={() => handleTransition(issue._id)}
-                              iconRight={{ component: ArrowRight, className: 'ml-1' }}
-                            >
-                              Move to {next}
-                            </PremiumButton>
-                          ) : (
-                            <PremiumButton variant="outline" className="w-full py-2 text-xs" disabled>
-                              No action
-                            </PremiumButton>
-                          )}
-                        </div>
+                        <span className="badge-premium badge-neutral">
+                          <Lock size={9} />
+                          Read-only
+                        </span>
                       )}
-                    </td>
-                  </tr>
-                );
-              })}
-              {issues.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500">
-                    <div className="w-12 h-12 rounded-full bg-slate-800/50 flex items-center justify-center text-slate-500 mx-auto mb-3">
-                      <List size={24} strokeWidth={2} />
                     </div>
-                    <p className="text-sm">No issues in this view.</p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </PremiumCard>
+
+                    <h3 className="mt-3 text-[15.5px] font-semibold leading-snug tracking-[-0.01em] text-cream">
+                      {issue.title}
+                    </h3>
+                    <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-mist-400">
+                      {issue.description}
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[9px] uppercase tracking-[0.11em] text-mist-500">
+                      <span className="flex items-center gap-1.5">
+                        <MapPin size={11} />
+                        {issue.landmark}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Tag size={11} />
+                        {issue.category}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <UserIcon size={11} />
+                        {reportedName(issue)}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Clock size={11} />
+                        {timeAgo(issue.createdAt)}
+                      </span>
+                    </div>
+
+                    {issue.resolutionNote && (
+                      <div className="mt-4 rounded-xl border border-lime-400/15 bg-lime-400/[0.045] px-3.5 py-3">
+                        <p className="flex items-center gap-2 font-mono text-[8.5px] uppercase tracking-[0.14em] text-lime-400">
+                          <CheckCircle2 size={11} />
+                          Resolution note
+                        </p>
+                        <p className="mt-1.5 text-[12px] leading-relaxed text-mist-300">
+                          {issue.resolutionNote}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col justify-between gap-4 border-t border-white/[0.06] pt-4 desk:border-l desk:border-t-0 desk:pl-5 desk:pt-0">
+                    <div>
+                      <p className="eyebrow">Progress</p>
+                      <div className="mt-2.5 flex items-center justify-between gap-3">
+                        <StatusSteps status={issue.status} />
+                        <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-mist-500">
+                          {STATUS_ORDER.indexOf(issue.status) + 1}/3
+                        </span>
+                      </div>
+                    </div>
+
+                    {resolving ? (
+                      <div className="space-y-2">
+                        <PremiumTextarea
+                          label="Resolution note"
+                          rows={3}
+                          autoFocus
+                          placeholder="What was fixed, and how can the citizen verify it?"
+                          value={resolutionNote}
+                          onChange={(e) => setResolutionNote(e.target.value)}
+                        />
+                        <div className="flex gap-2">
+                          <PremiumButton
+                            size="sm"
+                            className="flex-1"
+                            iconLeft={Check}
+                            disabled={busy || !resolutionNote.trim()}
+                            loading={busy}
+                            onClick={() => handleTransition(issue._id)}
+                          >
+                            Confirm
+                          </PremiumButton>
+                          <PremiumButton
+                            size="sm"
+                            variant="ghost"
+                            iconLeft={X}
+                            onClick={cancelResolve}
+                            disabled={busy}
+                          >
+                            Cancel
+                          </PremiumButton>
+                        </div>
+                      </div>
+                    ) : canTransition ? (
+                      <PremiumButton
+                        variant={next === 'Resolved' ? 'primary' : 'dark'}
+                        className="w-full"
+                        iconRight={next === 'Resolved' ? CheckCircle2 : ArrowRight}
+                        disabled={busy}
+                        loading={busy}
+                        onClick={() => handleTransition(issue._id)}
+                      >
+                        {next === 'Resolved' ? 'Resolve issue' : 'Start work'}
+                      </PremiumButton>
+                    ) : issue.status === 'Resolved' ? (
+                      <span className="flex h-10 items-center justify-center gap-2 rounded-full border border-lime-400/20 bg-lime-400/[0.06] font-mono text-[9.5px] uppercase tracking-[0.12em] text-lime-300">
+                        <CheckCircle2 size={13} />
+                        Closed
+                      </span>
+                    ) : (
+                      <span className="flex h-10 items-center justify-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.02] font-mono text-[9.5px] uppercase tracking-[0.12em] text-mist-500">
+                        <Lock size={12} />
+                        Not assigned
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+        {!loading && issues.length === 0 && (
+          <EmptyState
+            icon={allWard ? Inbox : CheckCircle2}
+            title={allWard ? `No issues in ${user?.ward} yet` : 'Your queue is clear'}
+            description={
+              allWard
+                ? 'Nothing has been reported in this ward yet. Check back after the next citizen report.'
+                : "No cases are assigned to you right now. Switch to all ward issues to see what's moving."
+            }
+            action={
+              !allWard && (
+                <PremiumButton variant="dark" iconLeft={Inbox} onClick={() => setAllWard(true)}>
+                  View all ward issues
+                </PremiumButton>
+              )
+            }
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -2,14 +2,32 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { api } from '@/api';
-import { ShieldAlert, List, CheckCircle2, Building2, User as UserIcon, Edit3, RefreshCw, ArrowRight, Target } from 'lucide-react';
-import { PremiumButton, PremiumCard, PremiumBadge, StatCard } from '@/components/ui';
-
-const statusStyle = (s) => ({
-  Open: 'badge-open',
-  'In Progress': 'badge-inprogress',
-  Resolved: 'badge-resolved',
-}[s] || 'badge-open');
+import {
+  ShieldAlert,
+  CheckCircle2,
+  Building2,
+  RefreshCw,
+  Target,
+  Users,
+  Layers,
+  CircleDot,
+  Timer,
+  UserCog,
+  Inbox,
+  ArrowUpRight,
+  ArrowRight,
+} from 'lucide-react';
+import {
+  PremiumButton,
+  PremiumCard,
+  PremiumBadge,
+  RoleBadge,
+  StatCard,
+  Avatar,
+  EmptyState,
+  Progress,
+  cx,
+} from '@/components/ui';
 
 const STATUSES = ['Open', 'In Progress', 'Resolved'];
 const ROLES = ['citizen', 'official', 'admin'];
@@ -50,42 +68,44 @@ export default function AdminDashboard() {
     }
   };
 
-  const officials = (stats?.officials || []).map((o) => ({
-    value: o._id,
-    label: `${o.name} (${o.ward})`,
+  const officials = (stats?.officials || []).map((official) => ({
+    value: official._id,
+    label: `${official.name} · ${official.ward}`,
   }));
 
   const handleAssign = async (id, officialId) => {
-    setAssigning({ ...assigning, [id]: true });
+    if (!officialId) return;
+    setAssigning((prev) => ({ ...prev, [id]: true }));
     try {
       const updated = await api.patch(`/issues/${id}/assign`, { officialId });
-      setIssues((prev) => prev.map((i) => (i._id === id ? updated : i)));
-      show('Official assigned', 'success');
+      setIssues((prev) => prev.map((issue) => (issue._id === id ? updated : issue)));
+      show('Official assigned to the case', 'success');
     } catch (e) {
       show(e.message || 'Assign failed', 'error');
     } finally {
-      setAssigning({ ...assigning, [id]: false });
+      setAssigning((prev) => ({ ...prev, [id]: false }));
     }
   };
 
   const handleStatusOverride = async (id, status) => {
-    setStatusing({ ...statusing, [id]: true });
+    setStatusing((prev) => ({ ...prev, [id]: true }));
     try {
       const updated = await api.patch(`/issues/${id}/status`, {
         status,
-        resolutionNote: `Status overridden by admin to ${status}`,
+        resolutionNote:
+          status === 'Resolved' ? 'Closed by admin override.' : undefined,
       });
-      setIssues((prev) => prev.map((i) => (i._id === id ? updated : i)));
+      setIssues((prev) => prev.map((issue) => (issue._id === id ? updated : issue)));
       show(`Status set to ${status}`, 'success');
     } catch (e) {
       show(e.message || 'Status override failed', 'error');
     } finally {
-      setStatusing({ ...statusing, [id]: false });
+      setStatusing((prev) => ({ ...prev, [id]: false }));
     }
   };
 
   const handleRoleUpdate = async (id, role, ward) => {
-    setRoleUpdating({ ...roleUpdating, [id]: true });
+    setRoleUpdating((prev) => ({ ...prev, [id]: true }));
     try {
       await api.patch(`/admin/users/${id}/role`, { role, ward });
       await loadStats();
@@ -93,129 +113,221 @@ export default function AdminDashboard() {
     } catch (e) {
       show(e.message || 'Role update failed', 'error');
     } finally {
-      setRoleUpdating({ ...roleUpdating, [id]: false });
+      setRoleUpdating((prev) => ({ ...prev, [id]: false }));
     }
   };
 
   const byStatusMap = {};
-  (stats?.byStatus || []).forEach((b) => { byStatusMap[b._id] = b.count; });
+  (stats?.byStatus || []).forEach((entry) => {
+    byStatusMap[entry._id] = entry.count;
+  });
   const byCategoryMap = {};
-  (stats?.byCategory || []).forEach((b) => { byCategoryMap[b._id] = b.count; });
+  (stats?.byCategory || []).forEach((entry) => {
+    byCategoryMap[entry._id] = entry.count;
+  });
   const byWardMap = {};
-  (stats?.byWard || []).forEach((b) => { byWardMap[b._id] = b.count; });
+  (stats?.byWard || []).forEach((entry) => {
+    byWardMap[entry._id] = entry.count;
+  });
+
+  const totalIssues = stats?.totalIssues ?? issues.length;
+  const resolvedCount = byStatusMap.Resolved ?? 0;
+  const closureRate = totalIssues ? Math.round((resolvedCount / totalIssues) * 100) : 0;
+
+  const wardRows = Object.entries(byWardMap).sort((a, b) => b[1] - a[1]);
+  const categoryRows = Object.entries(byCategoryMap).sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className="space-y-8">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in slide-up duration-500">
-        <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Admin Dashboard</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            Platform oversight — KPIs, ward/category breakdown, issue master, and user management
+    <div className="space-y-6">
+      {/* ---------------- Header ---------------- */}
+      <header className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div className="animate-in">
+          <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="dot-live" />
+            Admin oversight
+            <span className="text-mist-600">·</span>
+            {stats?.totalUsers ?? 0} users
+            <span className="text-mist-600">·</span>
+            8 wards
+          </p>
+          <h1 className="display mt-4 text-[42px] leading-[0.95] md:text-[56px]">
+            City <em>command.</em>
+          </h1>
+          <p className="mt-3 max-w-lg text-[13px] leading-relaxed text-mist-400">
+            One ledger for every ward, category and role. Assign officials, override status and
+            keep the record honest.
           </p>
         </div>
-        <PremiumButton variant="outline" onClick={() => { loadStats(); loadIssues(); }} iconLeft={{ component: RefreshCw, className: '' }}>
-          Refresh all
-        </PremiumButton>
+
+        <div className="flex items-center gap-2 animate-in stagger-1">
+          <PremiumButton
+            variant="outline"
+            iconLeft={RefreshCw}
+            onClick={() => {
+              loadStats();
+              loadIssues();
+            }}
+          >
+            Refresh all
+          </PremiumButton>
+        </div>
       </header>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      {/* ---------------- KPIs ---------------- */}
+      <div className="grid grid-cols-2 gap-3 desk:grid-cols-4">
         <StatCard
+          inverse
           label="Total issues"
-          value={stats?.totalIssues ?? 0}
+          value={totalIssues}
           icon={Target}
-          color="text-slate-400"
+          hint={`${closureRate}% closure rate across the city`}
+          className="animate-in"
         />
         <StatCard
           label="Open"
           value={byStatusMap.Open ?? 0}
-          icon={List}
-          color="text-blue-400"
+          icon={CircleDot}
+          hint="Awaiting first action"
+          className="animate-in stagger-1"
         />
         <StatCard
-          label="In Progress"
+          label="In progress"
           value={byStatusMap['In Progress'] ?? 0}
-          icon={List}
-          color="text-amber-400"
+          icon={Timer}
+          hint="Active ward cases"
+          className="animate-in stagger-2"
         />
         <StatCard
           label="Resolved"
-          value={byStatusMap.Resolved ?? 0}
+          value={resolvedCount}
           icon={CheckCircle2}
-          color="text-emerald-400"
+          hint="Closed with a note"
+          className="animate-in stagger-3"
         />
       </div>
 
-      {/* Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <PremiumCard className="p-5">
-          <h3 className="font-semibold text-slate-200 mb-4 flex items-center gap-2">
-            <Building2 size={16} strokeWidth={2} className="text-brand-500" />
-            Issues by Ward
-          </h3>
-          <div className="space-y-2">
-            {Object.entries(byWardMap).map(([ward, count]) => (
-              <div key={ward} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-slate-300">{ward}</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-emerald-400">{count}</span>
+      {/* ---------------- Breakdown ---------------- */}
+      <div className="grid gap-4 desk:grid-cols-2">
+        <PremiumCard className="animate-in stagger-1 p-5 md:p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="eyebrow">Geography</p>
+              <h2 className="mt-1 text-[16px] font-semibold tracking-tight text-cream">
+                Issues by ward
+              </h2>
+            </div>
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.03] text-lime-400">
+              <Building2 size={15} strokeWidth={1.8} />
+            </span>
+          </div>
+
+          <div className="mt-6 space-y-3.5">
+            {wardRows.map(([ward, count]) => (
+              <div key={ward}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[12.5px] text-mist-300">{ward}</span>
+                  <span className="font-mono text-[10px] text-mist-500">
+                    {count} <span className="text-mist-600">·</span>{' '}
+                    {Math.round((count / Math.max(totalIssues, 1)) * 100)}%
+                  </span>
                 </div>
+                <Progress
+                  value={totalIssues ? (count / totalIssues) * 100 : 0}
+                  className="mt-1.5"
+                />
               </div>
             ))}
-            {Object.keys(byWardMap).length === 0 && (
-              <p className="text-xs text-slate-500 text-center py-4">No data</p>
+            {wardRows.length === 0 && (
+              <p className="py-6 text-center text-[12px] text-mist-500">No ward data yet.</p>
             )}
           </div>
         </PremiumCard>
-        <PremiumCard className="p-5">
-          <h3 className="font-semibold text-slate-200 mb-4 flex items-center gap-2">
-            <List size={16} strokeWidth={2} className="text-amber-400" />
-            Issues by Category
-          </h3>
-          <div className="space-y-2">
-            {Object.entries(byCategoryMap).map(([cat, count]) => (
-              <div key={cat} className="flex items-center justify-between py-2 text-sm">
-                <span className="text-slate-300">{cat}</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-brand-500">{count}</span>
+
+        <PremiumCard className="animate-in stagger-2 p-5 md:p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="eyebrow">Service lines</p>
+              <h2 className="mt-1 text-[16px] font-semibold tracking-tight text-cream">
+                Issues by category
+              </h2>
+            </div>
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.03] text-coral-400">
+              <Layers size={15} strokeWidth={1.8} />
+            </span>
+          </div>
+
+          <div className="mt-6 space-y-3.5">
+            {categoryRows.map(([category, count]) => (
+              <div key={category}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[12.5px] text-mist-300">{category}</span>
+                  <span className="font-mono text-[10px] text-mist-500">
+                    {count} <span className="text-mist-600">·</span>{' '}
+                    {Math.round((count / Math.max(totalIssues, 1)) * 100)}%
+                  </span>
                 </div>
+                <Progress
+                  value={totalIssues ? (count / totalIssues) * 100 : 0}
+                  tone="coral"
+                  className="mt-1.5"
+                />
               </div>
             ))}
-            {Object.keys(byCategoryMap).length === 0 && (
-              <p className="text-xs text-slate-500 text-center py-4">No data</p>
+            {categoryRows.length === 0 && (
+              <p className="py-6 text-center text-[12px] text-mist-500">
+                No category data yet.
+              </p>
             )}
           </div>
         </PremiumCard>
       </div>
 
-      {/* Master Issues Table */}
-      <PremiumCard className="p-0">
-        <div className="p-6 border-b border-slate-800/50 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldAlert size={16} strokeWidth={2} className="text-rose-400" />
-            <h3 className="font-semibold text-slate-200">Master Issues Table</h3>
+      {/* ---------------- Master table ---------------- */}
+      <PremiumCard className="animate-in stagger-3 overflow-hidden p-0">
+        <div className="flex flex-col gap-3 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:justify-between md:px-6">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.03] text-coral-400">
+              <ShieldAlert size={15} strokeWidth={1.8} />
+            </span>
+            <div>
+              <p className="eyebrow">Master ledger</p>
+              <h2 className="mt-1 text-[16px] font-semibold tracking-tight text-cream">
+                Every issue, every action
+              </h2>
+            </div>
           </div>
-          <button
-            onClick={loadIssues}
-            className="px-4 py-2 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:border-slate-500 hover:text-white transition-all duration-200 disabled:opacity-60"
-            disabled={loading}
-          >
-            {loading ? '...' : 'Refresh'}
-          </button>
+          <div className="flex items-center gap-2">
+            <span className="badge-premium badge-neutral">{issues.length} rows</span>
+            <PremiumButton
+              size="sm"
+              variant="dark"
+              iconLeft={RefreshCw}
+              onClick={loadIssues}
+              disabled={loading}
+            >
+              {loading ? '…' : 'Refresh'}
+            </PremiumButton>
+          </div>
         </div>
-        <div className="overflow-x-auto p-4">
-          <table className="table-premium">
+
+        <p className="flex items-center gap-2 border-b border-white/[0.06] px-5 py-2.5 font-mono text-[8.5px] uppercase tracking-[0.14em] text-mist-600 md:hidden">
+          <ArrowRight size={11} className="text-lime-400/70" />
+          Swipe the ledger for all columns
+        </p>
+
+        <div className="overflow-x-auto">
+          <table className="table-premium min-w-[1080px]">
             <thead>
               <tr>
-                <th className="w-1/4">Issue</th>
+                <th className="w-[22%]">Issue</th>
                 <th>Ward</th>
                 <th>Category</th>
                 <th>Severity</th>
                 <th className="text-center">Status</th>
                 <th>Reported by</th>
                 <th>Assigned to</th>
-                <th className="text-center">Assign official</th>
-                <th className="text-center">Status override</th>
+                <th className="text-center">Assign</th>
+                <th className="text-center">Override</th>
               </tr>
             </thead>
             <tbody>
@@ -224,45 +336,61 @@ export default function AdminDashboard() {
                   issue.reportedBy && typeof issue.reportedBy === 'object'
                     ? issue.reportedBy.name
                     : 'A citizen';
+                const assignedId =
+                  issue.assignedTo && typeof issue.assignedTo === 'object'
+                    ? issue.assignedTo._id
+                    : issue.assignedTo;
                 const assignedName =
                   issue.assignedTo && typeof issue.assignedTo === 'object'
                     ? issue.assignedTo.name
                     : 'Unassigned';
                 return (
-                  <tr key={issue._id} className="group">
-                    <td className="py-4">
-                      <div className="font-medium text-slate-200 text-sm">{issue.title}</div>
-                      <div className="text-[11px] text-slate-500 mt-1">{issue.landmark}</div>
+                  <tr key={issue._id}>
+                    <td>
+                      <div className="max-w-[220px] truncate text-[12.5px] font-medium text-cream">
+                        {issue.title}
+                      </div>
+                      <div className="mt-1 max-w-[220px] truncate font-mono text-[9px] uppercase tracking-[0.08em] text-mist-600">
+                        {issue.landmark}
+                      </div>
                     </td>
-                    <td className="py-4 text-slate-300 text-sm">{issue.ward}</td>
-                    <td className="py-4 text-slate-300 text-sm">{issue.category}</td>
-                    <td className="py-4 text-slate-300 text-sm">{issue.severity}</td>
-                    <td className="py-4 text-center">
-                      <PremiumBadge type={issue.status} className="text-xs" />
+                    <td className="whitespace-nowrap text-[12px]">{issue.ward}</td>
+                    <td className="whitespace-nowrap text-[12px]">{issue.category}</td>
+                    <td>
+                      <PremiumBadge type={issue.severity} />
                     </td>
-                    <td className="py-4 text-slate-300 text-sm">{reportedName}</td>
-                    <td className="py-4 text-slate-300 text-sm">{assignedName}</td>
-                    <td className="py-4 text-center">
+                    <td className="text-center">
+                      <PremiumBadge type={issue.status} />
+                    </td>
+                    <td className="whitespace-nowrap text-[12px]">{reportedName}</td>
+                    <td className="whitespace-nowrap text-[12px]">
+                      <span className={assignedId ? 'text-cream' : 'text-mist-500'}>
+                        {assignedName}
+                      </span>
+                    </td>
+                    <td>
                       <select
-                        value={assigning[issue._id] ? '__loading__' : ''}
+                        value={assigning[issue._id] ? '__loading__' : assignedId || ''}
                         disabled={assigning[issue._id] || officials.length === 0}
                         onChange={(e) => {
                           if (e.target.value && e.target.value !== '__loading__') {
                             handleAssign(issue._id, e.target.value);
-                            e.target.value = '';
                           }
                         }}
-                        className="w-full py-2 px-3 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                        className="select-inline min-w-[130px]"
                       >
-                        <option value="" className="text-slate-500">Assign…</option>
-                        {officials.map((o) => (
-                          <option key={o.value} value={o.value} className="text-slate-300">
-                            {o.label}
+                        <option value="" disabled>
+                          Choose official…
+                        </option>
+                        {assigning[issue._id] && <option value="__loading__">Assigning…</option>}
+                        {officials.map((official) => (
+                          <option key={official.value} value={official.value}>
+                            {official.label}
                           </option>
                         ))}
                       </select>
                     </td>
-                    <td className="py-4 text-center">
+                    <td>
                       <select
                         value={statusing[issue._id] ? '__loading__' : issue.status}
                         disabled={statusing[issue._id]}
@@ -271,11 +399,12 @@ export default function AdminDashboard() {
                             handleStatusOverride(issue._id, e.target.value);
                           }
                         }}
-                        className="w-full py-2 px-3 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                        className={cx('select-inline min-w-[110px]')}
                       >
-                        {STATUSES.map((s) => (
-                          <option key={s} value={s} className="text-slate-300">
-                            {s}
+                        {statusing[issue._id] && <option value="__loading__">Updating…</option>}
+                        {STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {status}
                           </option>
                         ))}
                       </select>
@@ -285,7 +414,14 @@ export default function AdminDashboard() {
               })}
               {issues.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-500">No issues.</td>
+                  <td colSpan={9} className="py-10">
+                    <EmptyState
+                      icon={Inbox}
+                      title="The ledger is empty"
+                      description="No civic issues have been reported yet."
+                      className="border-0 py-6"
+                    />
+                  </td>
                 </tr>
               )}
             </tbody>
@@ -293,19 +429,36 @@ export default function AdminDashboard() {
         </div>
       </PremiumCard>
 
-      {/* User & Role Management */}
-      <PremiumCard className="p-0 animate-in fade-in duration-500 delay-200">
-        <div className="p-6 border-b border-slate-800/50">
-          <div className="flex items-center gap-2">
-            <Edit3 size={16} strokeWidth={2} className="text-brand-500" />
-            <h3 className="font-semibold text-slate-200">User & Role Management</h3>
+      {/* ---------------- User & role management ---------------- */}
+      <PremiumCard className="animate-in stagger-4 overflow-hidden p-0">
+        <div className="flex flex-col gap-3 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center sm:justify-between md:px-6">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.03] text-lime-400">
+              <UserCog size={15} strokeWidth={1.8} />
+            </span>
+            <div>
+              <p className="eyebrow">Access control</p>
+              <h2 className="mt-1 text-[16px] font-semibold tracking-tight text-cream">
+                People &amp; permissions
+              </h2>
+            </div>
           </div>
+          <span className="badge-premium badge-neutral">
+            <Users size={10} />
+            {stats?.totalUsers ?? 0} users
+          </span>
         </div>
-        <div className="overflow-x-auto p-4">
-          <table className="table-premium">
+
+        <p className="flex items-center gap-2 border-b border-white/[0.06] px-5 py-2.5 font-mono text-[8.5px] uppercase tracking-[0.14em] text-mist-600 md:hidden">
+          <ArrowRight size={11} className="text-lime-400/70" />
+          Swipe to manage roles
+        </p>
+
+        <div className="overflow-x-auto">
+          <table className="table-premium min-w-[720px]">
             <thead>
               <tr>
-                <th className="w-1/4">Name</th>
+                <th className="w-[30%]">Name</th>
                 <th>Email</th>
                 <th>Ward</th>
                 <th className="text-center">Role</th>
@@ -313,47 +466,57 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody>
-              {(stats?.users || []).map((u) => (
-                <tr key={u._id} className="group">
-                  <td className="py-4 text-slate-300 text-sm">{u.name}</td>
-                  <td className="py-4 text-slate-500 text-xs">{u.email}</td>
-                  <td className="py-4 text-slate-300 text-sm">{u.ward}</td>
-                  <td className="py-4 text-center">
-                    <span className={`px-3 py-1 rounded-xl text-[10px] font-bold border ${
-                      u.role === 'admin'
-                        ? 'bg-rose-500/10 text-rose-300 border-rose-500/20'
-                        : u.role === 'official'
-                          ? 'bg-amber-500/10 text-amber-300 border-amber-500/20'
-                          : 'bg-blue-500/10 text-blue-300 border-blue-500/20'
-                    }`}>
-                      {u.role}
-                    </span>
+              {(stats?.users || []).map((entry) => (
+                <tr key={entry._id}>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <Avatar name={entry.name} size="sm" />
+                      <span className="text-[12.5px] font-medium text-cream">{entry.name}</span>
+                      {entry._id === user?._id && (
+                        <span className="badge-premium badge-neutral">You</span>
+                      )}
+                    </div>
                   </td>
-                  <td className="py-4 text-center">
+                  <td className="font-mono text-[10.5px] text-mist-500">{entry.email}</td>
+                  <td className="text-[12px]">{entry.ward}</td>
+                  <td className="text-center">
+                    <RoleBadge role={entry.role} />
+                  </td>
+                  <td>
                     <select
-                      value={roleUpdating[u._id] ? '__loading__' : u.role}
-                      disabled={roleUpdating[u._id]}
+                      value={roleUpdating[entry._id] ? '__loading__' : entry.role}
+                      disabled={roleUpdating[entry._id]}
                       onChange={(e) => {
                         if (e.target.value !== '__loading__') {
-                          handleRoleUpdate(u._id, e.target.value, u.ward);
+                          handleRoleUpdate(entry._id, e.target.value, entry.ward);
                         }
                       }}
-                      className="w-full py-2 px-3 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                      className="select-inline min-w-[110px]"
                     >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r} className="text-slate-300">
-                          {r}
+                      {roleUpdating[entry._id] && <option value="__loading__">Updating…</option>}
+                      {ROLES.map((role) => (
+                        <option key={role} value={role}>
+                          {role}
                         </option>
                       ))}
                     </select>
                   </td>
                 </tr>
               ))}
+              {(stats?.users || []).length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-[12px] text-mist-500">
+                    No users loaded.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
-        <p className="px-6 py-4 text-[11px] text-slate-500 border-t border-slate-800/50">
-          Changing a user's role to <strong className="text-slate-300">official</strong> enables them to update issues assigned to them.
+
+        <p className="flex items-center gap-2 border-t border-white/[0.07] px-5 py-3.5 font-mono text-[9px] uppercase tracking-[0.12em] text-mist-600 md:px-6">
+          <ArrowUpRight size={11} className="text-lime-400/60" />
+          Promoting a citizen to official unlocks the ward desk and assigned-case actions.
         </p>
       </PremiumCard>
     </div>
