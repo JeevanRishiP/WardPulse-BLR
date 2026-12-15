@@ -5,9 +5,9 @@ import { useAuth } from '@/context/AuthContext';
 
 const ROLE_LABEL = { citizen: 'Citizen', official: 'Ward Official', admin: 'Admin' };
 const ROLE_COLOR = {
-  citizen: 'bg-blue-500/10 text-blue-300 border-blue-500/20 shadow-glow-emerald/10',
-  official: 'bg-amber-500/10 text-amber-300 border-amber-500/20 shadow-glow-amber/10',
-  admin: 'bg-rose-500/10 text-rose-300 border-rose-500/20 shadow-glow-rose/10',
+  citizen: 'bg-blue-500/10 text-blue-300 border-blue-500/20',
+  official: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
+  admin: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
 };
 
 export default function Navbar() {
@@ -21,7 +21,7 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
         {/* Brand */}
         <Link to="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-white shadow-glow-emerald/40 group-hover:scale-105 transition-transform duration-300">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-white shadow-glow-emerald group-hover:scale-105 transition-transform duration-300">
             <Building2 size={22} strokeWidth={2} />
           </div>
           <div className="flex flex-col">

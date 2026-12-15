@@ -73,7 +73,7 @@ export default function AuthPage() {
       <div className="relative z-10 max-w-md w-full">
         <PremiumCard className="p-8 md:p-10 border-slate-700/60 shadow-2xl animate-in slide-up duration-500">
           <div className="text-center mb-8">
-            <div className="w-14 h-14 rounded-3xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-white mx-auto mb-4 shadow-glow-emerald/50">
+            <div className="w-14 h-14 rounded-3xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-white mx-auto mb-4 shadow-glow-emerald">
               <Rocket size={26} strokeWidth={2} />
             </div>
             <h2 className="text-3xl font-bold text-white tracking-tight">
