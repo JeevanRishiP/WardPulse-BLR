@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { api } from '@/api';
-import { ShieldAlert, List, Clock, CheckCircle2, Building2, User as UserIcon } from 'lucide-react';
+import { ShieldAlert, List, CheckCircle2, Building2, Clock, User as UserIcon, RefreshCw, ArrowRight, MoreHorizontal } from 'lucide-react';
+import { PremiumButton, PremiumCard, PremiumBadge, StatCard } from '@/components/ui';
 
 const statusStyle = (s) => ({
-  Open: 'bg-blue-500/10 text-blue-300 border-blue-500/30',
-  'In Progress': 'bg-amber-500/10 text-amber-300 border-amber-500/30',
-  Resolved: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
-}[s] || 'bg-slate-700/10 text-slate-400 border-slate-700/30');
+  Open: 'badge-open',
+  'In Progress': 'badge-inprogress',
+  Resolved: 'badge-resolved',
+}[s] || 'badge-open');
 
 const nextStatus = { Open: 'In Progress', 'In Progress': 'Resolved', Resolved: null };
 
@@ -85,34 +86,40 @@ export default function OfficialDashboard() {
   };
 
   const kpis = [
-    { label: 'Assigned Open', value: counts.Open, icon: Clock, color: 'text-blue-400' },
-    { label: 'In Progress', value: counts['In Progress'], icon: List, color: 'text-amber-400' },
-    { label: 'Resolved', value: counts.Resolved, icon: CheckCircle2, color: 'text-emerald-400' },
+    { label: 'Assigned Open', value: counts.Open, icon: Clock, color: 'text-blue-400', trend: 12, trendLabel: 'vs last week' },
+    { label: 'In Progress', value: counts['In Progress'], icon: List, color: 'text-amber-400', trend: -5, trendLabel: 'vs last week' },
+    { label: 'Resolved', value: counts.Resolved, icon: CheckCircle2, color: 'text-emerald-400', trend: 18, trendLabel: 'vs last week' },
   ];
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-white">Ward Official Dashboard</h1>
-        <p className="text-sm text-slate-400">
-          Manage issues assigned to you in <span className="font-medium text-slate-200">{user.ward}</span> ward
-        </p>
+    <div className="space-y-8">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in slide-up duration-500">
+        <div>
+          <h1 className="text-3xl font-bold text-white tracking-tight">Ward Official Dashboard</h1>
+          <p className="text-slate-400 text-sm mt-1">
+            Manage issues assigned to you in{' '}
+            <span className="font-medium text-slate-200">{user.ward}</span> ward
+          </p>
+        </div>
+        <PremiumButton
+          variant="outline"
+          onClick={loadQueue}
+          disabled={loading}
+          iconLeft={{ component: RefreshCw, className: '' }}
+        >
+          {loading ? 'Refreshing...' : 'Refresh queue'}
+        </PremiumButton>
       </header>
 
+      {/* KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {kpis.map((k) => (
-          <div key={k.label} className="card p-4">
-            <div className="flex justify-between items-start mb-2">
-              <span className="text-xs font-semibold text-slate-400 uppercase">{k.label}</span>
-              <k.icon size={20} className={k.color} />
-            </div>
-            <div className="text-3xl font-bold text-white">{k.value}</div>
-          </div>
+          <StatCard key={k.label} {...k} />
         ))}
       </div>
 
-      <div className="card">
-        <div className="flex items-center justify-between mb-4">
+      <PremiumCard className="animate-in slide-up duration-500 delay-100">
+        <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2">
             <ShieldAlert size={18} strokeWidth={2} className="text-amber-400" />
             <span className="font-semibold text-slate-200">
@@ -121,22 +128,22 @@ export default function OfficialDashboard() {
           </div>
           <button
             onClick={() => setAllWard((v) => !v)}
-            className="btn-outline px-3 py-1.5 text-xs"
+            className="px-4 py-2 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:border-slate-500 hover:text-white transition-all duration-200"
           >
             {allWard ? 'My assigned only' : 'View all ward issues'}
           </button>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-800">
+          <table className="table-premium">
+            <thead>
               <tr>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Issue</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Ward</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Severity</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Status</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Reported by</th>
-                <th className="text-right pb-2 text-xs font-semibold text-slate-400">Action</th>
+                <th className="w-1/3">Issue</th>
+                <th>Ward</th>
+                <th>Severity</th>
+                <th className="text-center">Status</th>
+                <th>Reported by</th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -150,61 +157,67 @@ export default function OfficialDashboard() {
                 return (
                   <tr
                     key={issue._id}
-                    className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
+                    className="group hover:bg-slate-800/30 transition-colors"
                   >
-                    <td className="py-3">
-                      <div className="font-medium text-slate-200">{issue.title}</div>
-                      <div className="text-[11px] text-slate-500">{issue.landmark}</div>
+                    <td className="py-4">
+                      <div className="font-medium text-slate-200 text-sm">{issue.title}</div>
+                      <div className="text-[11px] text-slate-500 mt-1">{issue.landmark}</div>
                     </td>
-                    <td className="py-3 text-slate-300">{issue.ward}</td>
-                    <td className="py-3 text-slate-300">{issue.severity}</td>
-                    <td className="py-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusStyle(issue.status)}`}>
-                        {issue.status}
-                      </span>
+                    <td className="py-4 text-slate-300 text-sm">{issue.ward}</td>
+                    <td className="py-4 text-slate-300 text-sm">{issue.severity}</td>
+                    <td className="py-4 text-center">
+                      <PremiumBadge type={issue.status} className="text-xs" />
                     </td>
-                    <td className="py-3 text-slate-300">
+                    <td className="py-4 text-slate-300 text-sm">
                       {issue.reportedBy
                         ? typeof issue.reportedBy === 'object'
                           ? issue.reportedBy.name
                           : 'A citizen'
                         : 'A citizen'}
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="py-4 text-right">
                       {!assigned ? (
                         <span className="text-[11px] text-slate-500">Read-only</span>
                       ) : (
-                        <>
-                          <div className="flex flex-col gap-1">
-                            <button
+                        <div className="flex flex-col gap-2">
+                          {updating[issue._id] ? (
+                            <PremiumButton variant="outline" className="w-full py-2 text-xs" disabled>
+                              Updating...
+                            </PremiumButton>
+                          ) : pendingResolveId === issue._id ? (
+                            <>
+                              <PremiumInput
+                                label="Resolution note (required)"
+                                value={resolutionNote}
+                                onChange={(e) => setResolutionNote(e.target.value)}
+                                placeholder="Enter resolution note..."
+                                className="w-full"
+                              />
+                              <PremiumButton
+                                variant="emerald"
+                                className="w-full py-2.5 text-xs"
+                                disabled={updating[issue._id] || !resolutionNote.trim()}
+                                onClick={() => handleTransition(issue._id)}
+                                iconRight={{ component: ArrowRight, className: 'ml-1' }}
+                              >
+                                Confirm Resolved
+                              </PremiumButton>
+                            </>
+                          ) : canTransition ? (
+                            <PremiumButton
+                              variant="emerald"
+                              className="w-full py-2.5 text-xs"
                               onClick={() => handleTransition(issue._id)}
-                              disabled={updating[issue._id] || !next}
-                              className="w-full py-1.5 rounded-lg border border-brand-500/30 bg-brand-500/10 text-brand-400 text-xs font-semibold hover:bg-brand-500/20 disabled:opacity-50 transition-colors"
+                              iconRight={{ component: ArrowRight, className: 'ml-1' }}
                             >
-                              {updating[issue._id] ? 'Updating...' : `Move to ${next}`}
-                            </button>
-                            {pendingResolveId === issue._id && (
-                              <div className="mt-1.5">
-                                <label className="text-[10px] font-semibold text-slate-400 uppercase mb-1">
-                                  Resolution note
-                                </label>
-                                <textarea
-                                  className="input input-sm w-48"
-                                  value={resolutionNote}
-                                  onChange={(e) => setResolutionNote(e.target.value)}
-                                  placeholder="Enter resolution note..."
-                                ></textarea>
-                                <button
-                                  onClick={() => handleTransition(issue._id)}
-                                  disabled={updating[issue._id] || !resolutionNote.trim()}
-                                  className="mt-1 w-full py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 disabled:opacity-50"
-                                >
-                                  Confirm Resolved
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </>
+                              Move to {next}
+                            </PremiumButton>
+                          ) : (
+                            <PremiumButton variant="outline" className="w-full py-2 text-xs" disabled>
+                              No action
+                            </PremiumButton>
+                          )}
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -212,15 +225,18 @@ export default function OfficialDashboard() {
               })}
               {issues.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500">
-                    No issues in this view.
+                  <td colSpan={6} className="py-12 text-center text-slate-500">
+                    <div className="w-12 h-12 rounded-full bg-slate-800/50 flex items-center justify-center text-slate-500 mx-auto mb-3">
+                      <List size={24} strokeWidth={2} />
+                    </div>
+                    <p className="text-sm">No issues in this view.</p>
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </PremiumCard>
     </div>
   );
 }

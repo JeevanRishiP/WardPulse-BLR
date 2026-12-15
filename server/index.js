@@ -14,28 +14,34 @@ const PORT = process.env.PORT || 5000;
 
 app.use(express.json());
 
-// Health check (public)
+// Health check (public) - no DB required
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'WardPulse BLR' });
 });
 
-// Cached MongoDB connection helper for serverless / Fluid Compute & local dev
-let cachedConnectionPromise = null;
+// ---- Cached Mongoose connection for serverless (Vercel) ----
+// Reuses the connection across invocations to avoid cold-start reconnect latency.
+let cached = global.mongoose;
+if (!cached) {
+  cached = global.mongoose = { conn: null, promise: null };
+}
 
-async function connectDB() {
-  if (mongoose.connection.readyState === 1) {
-    return mongoose.connection;
-  }
+export async function connectDB() {
+  if (cached.conn) return cached.conn;
   if (!process.env.MONGO_URI) {
     throw new Error('MONGO_URI environment variable is not set');
   }
-  if (!cachedConnectionPromise) {
-    cachedConnectionPromise = mongoose.connect(process.env.MONGO_URI).catch((err) => {
-      cachedConnectionPromise = null;
-      throw err;
-    });
+  if (!cached.promise) {
+    cached.promise = mongoose
+      .connect(process.env.MONGO_URI, { bufferCommands: false })
+      .then((mongoose) => mongoose)
+      .catch((err) => {
+        cached.promise = null;
+        throw err;
+      });
   }
-  return cachedConnectionPromise;
+  cached.conn = await cached.promise;
+  return cached.conn;
 }
 
 // Ensure database is connected before handling API routes (except /api/health)
@@ -55,18 +61,19 @@ app.use('/api/auth', authRoutes);
 app.use('/api/issues', issueRoutes);
 app.use('/api/admin', adminRoutes);
 
-// ---- Single-origin production build: serve client/dist (non-Vercel) ----
+// ---- Single-origin production build: serve client/dist (Render / local) ----
+// On Vercel, static files and SPA fallback are handled by vercel.json.
 const __dirname = path.resolve();
 const clientDist = path.join(__dirname, 'client', 'dist');
 
 if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
   app.use(express.static(clientDist));
-  // SPA fallback: return index.html for every non-/api route
   app.get(/^((?!\/api).)*$/, (_req, res) => {
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }
 
+// Only listen when run directly (local dev / Render), not on Vercel serverless.
 if (!process.env.VERCEL) {
   connectDB()
     .then(() => {
@@ -81,4 +88,5 @@ if (!process.env.VERCEL) {
     });
 }
 
+export { app };
 export default app;

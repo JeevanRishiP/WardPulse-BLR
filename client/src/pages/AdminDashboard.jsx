@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { api } from '@/api';
-import { ShieldAlert, List, CheckCircle2, Building2, User as UserIcon, Edit3 } from 'lucide-react';
+import { ShieldAlert, List, CheckCircle2, Building2, User as UserIcon, Edit3, RefreshCw, ArrowRight, Target } from 'lucide-react';
+import { PremiumButton, PremiumCard, PremiumBadge, StatCard } from '@/components/ui';
 
 const statusStyle = (s) => ({
-  Open: 'bg-blue-500/10 text-blue-300 border-blue-500/30',
-  'In Progress': 'bg-amber-500/10 text-amber-300 border-amber-500/30',
-  Resolved: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
-}[s] || 'bg-slate-700/10 text-slate-400 border-slate-700/30');
+  Open: 'badge-open',
+  'In Progress': 'badge-inprogress',
+  Resolved: 'badge-resolved',
+}[s] || 'badge-open');
 
 const STATUSES = ['Open', 'In Progress', 'Resolved'];
 const ROLES = ['citizen', 'official', 'admin'];
@@ -104,126 +105,123 @@ export default function AdminDashboard() {
   (stats?.byWard || []).forEach((b) => { byWardMap[b._id] = b.count; });
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-white">Admin Dashboard</h1>
-        <p className="text-sm text-slate-400">
-          Platform oversight — KPIs, ward/category breakdown, issue master, and user management
-        </p>
+    <div className="space-y-8">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in slide-up duration-500">
+        <div>
+          <h1 className="text-3xl font-bold text-white tracking-tight">Admin Dashboard</h1>
+          <p className="text-slate-400 text-sm mt-1">
+            Platform oversight — KPIs, ward/category breakdown, issue master, and user management
+          </p>
+        </div>
+        <PremiumButton variant="outline" onClick={() => { loadStats(); loadIssues(); }} iconLeft={{ component: RefreshCw, className: '' }}>
+          Refresh all
+        </PremiumButton>
       </header>
 
       {/* KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="card p-4">
-          <span className="text-xs font-semibold text-slate-400 uppercase">Total issues</span>
-          <div className="text-3xl font-bold text-white">{stats?.totalIssues ?? 0}</div>
-        </div>
-        <div className="card p-4">
-          <span className="text-xs font-semibold text-slate-400 uppercase">Open</span>
-          <div className="text-3xl font-bold text-blue-400">{byStatusMap.Open ?? 0}</div>
-        </div>
-        <div className="card p-4">
-          <span className="text-xs font-semibold text-slate-400 uppercase">In Progress</span>
-          <div className="text-3xl font-bold text-amber-400">{byStatusMap['In Progress'] ?? 0}</div>
-        </div>
-        <div className="card p-4">
-          <span className="text-xs font-semibold text-slate-400 uppercase">Resolved</span>
-          <div className="text-3xl font-bold text-emerald-400">{byStatusMap.Resolved ?? 0}</div>
-        </div>
+        <StatCard
+          label="Total issues"
+          value={stats?.totalIssues ?? 0}
+          icon={Target}
+          color="text-slate-400"
+        />
+        <StatCard
+          label="Open"
+          value={byStatusMap.Open ?? 0}
+          icon={List}
+          color="text-blue-400"
+        />
+        <StatCard
+          label="In Progress"
+          value={byStatusMap['In Progress'] ?? 0}
+          icon={List}
+          color="text-amber-400"
+        />
+        <StatCard
+          label="Resolved"
+          value={byStatusMap.Resolved ?? 0}
+          icon={CheckCircle2}
+          color="text-emerald-400"
+        />
       </div>
 
-      {/* Breakdown tables */}
+      {/* Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card p-4">
-          <h3 className="font-semibold text-slate-200 mb-3 flex items-center gap-2">
-            <Building2 size={16} strokeWidth={2} className="text-brand-400" />
+        <PremiumCard className="p-5">
+          <h3 className="font-semibold text-slate-200 mb-4 flex items-center gap-2">
+            <Building2 size={16} strokeWidth={2} className="text-brand-500" />
             Issues by Ward
           </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-800">
-                  <th className="text-left pb-2 text-xs font-semibold text-slate-400">Ward</th>
-                  <th className="text-right pb-2 text-xs font-semibold text-slate-400">Issues</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(byWardMap).map(([ward, count]) => (
-                  <tr key={ward} className="border-b border-slate-800/50">
-                    <td className="py-2 text-slate-300">{ward}</td>
-                    <td className="py-2 text-right font-mono text-brand-400">{count}</td>
-                  </tr>
-                ))}
-                {Object.keys(byWardMap).length === 0 && (
-                  <tr><td colSpan={2} className="py-4 text-center text-slate-500 text-xs">No data</td></tr>
-                )}
-              </tbody>
-            </table>
+          <div className="space-y-2">
+            {Object.entries(byWardMap).map(([ward, count]) => (
+              <div key={ward} className="flex items-center justify-between py-2 text-sm">
+                <span className="text-slate-300">{ward}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold text-emerald-400">{count}</span>
+                </div>
+              </div>
+            ))}
+            {Object.keys(byWardMap).length === 0 && (
+              <p className="text-xs text-slate-500 text-center py-4">No data</p>
+            )}
           </div>
-        </div>
-        <div className="card p-4">
-          <h3 className="font-semibold text-slate-200 mb-3 flex items-center gap-2">
+        </PremiumCard>
+        <PremiumCard className="p-5">
+          <h3 className="font-semibold text-slate-200 mb-4 flex items-center gap-2">
             <List size={16} strokeWidth={2} className="text-amber-400" />
             Issues by Category
           </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-800">
-                  <th className="text-left pb-2 text-xs font-semibold text-slate-400">Category</th>
-                  <th className="text-right pb-2 text-xs font-semibold text-slate-400">Issues</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(byCategoryMap).map(([cat, count]) => (
-                  <tr key={cat} className="border-b border-slate-800/50">
-                    <td className="py-2 text-slate-300">{cat}</td>
-                    <td className="py-2 text-right font-mono text-brand-400">{count}</td>
-                  </tr>
-                ))}
-                {Object.keys(byCategoryMap).length === 0 && (
-                  <tr><td colSpan={2} className="py-4 text-center text-slate-500 text-xs">No data</td></tr>
-                )}
-              </tbody>
-            </table>
+          <div className="space-y-2">
+            {Object.entries(byCategoryMap).map(([cat, count]) => (
+              <div key={cat} className="flex items-center justify-between py-2 text-sm">
+                <span className="text-slate-300">{cat}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold text-brand-500">{count}</span>
+                </div>
+              </div>
+            ))}
+            {Object.keys(byCategoryMap).length === 0 && (
+              <p className="text-xs text-slate-500 text-center py-4">No data</p>
+            )}
           </div>
-        </div>
+        </PremiumCard>
       </div>
 
       {/* Master Issues Table */}
-      <div className="card">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-slate-200 flex items-center gap-2">
+      <PremiumCard className="p-0">
+        <div className="p-6 border-b border-slate-800/50 flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <ShieldAlert size={16} strokeWidth={2} className="text-rose-400" />
-            Master Issues Table
-          </h3>
+            <h3 className="font-semibold text-slate-200">Master Issues Table</h3>
+          </div>
           <button
             onClick={loadIssues}
-            className="btn-outline px-3 py-1.5 text-xs"
+            className="px-4 py-2 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:border-slate-500 hover:text-white transition-all duration-200 disabled:opacity-60"
             disabled={loading}
           >
-            Refresh
+            {loading ? '...' : 'Refresh'}
           </button>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-800">
+        <div className="overflow-x-auto p-4">
+          <table className="table-premium">
+            <thead>
               <tr>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Issue</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Ward</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Category</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Severity</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Status</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Reported by</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Assigned to</th>
-                <th className="text-center pb-2 text-xs font-semibold text-slate-400">Assign official</th>
-                <th className="text-center pb-2 text-xs font-semibold text-slate-400">Status override</th>
+                <th className="w-1/4">Issue</th>
+                <th>Ward</th>
+                <th>Category</th>
+                <th>Severity</th>
+                <th className="text-center">Status</th>
+                <th>Reported by</th>
+                <th>Assigned to</th>
+                <th className="text-center">Assign official</th>
+                <th className="text-center">Status override</th>
               </tr>
             </thead>
             <tbody>
               {issues.map((issue) => {
                 const reportedName =
-                  issue.reportedBy && typeof issue.assignedTo === 'object'
+                  issue.reportedBy && typeof issue.reportedBy === 'object'
                     ? issue.reportedBy.name
                     : 'A citizen';
                 const assignedName =
@@ -231,25 +229,20 @@ export default function AdminDashboard() {
                     ? issue.assignedTo.name
                     : 'Unassigned';
                 return (
-                  <tr
-                    key={issue._id}
-                    className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
-                  >
-                    <td className="py-3">
-                      <div className="font-medium text-slate-200">{issue.title}</div>
-                      <div className="text-[11px] text-slate-500">{issue.landmark}</div>
+                  <tr key={issue._id} className="group">
+                    <td className="py-4">
+                      <div className="font-medium text-slate-200 text-sm">{issue.title}</div>
+                      <div className="text-[11px] text-slate-500 mt-1">{issue.landmark}</div>
                     </td>
-                    <td className="py-3 text-slate-300">{issue.ward}</td>
-                    <td className="py-3 text-slate-300">{issue.category}</td>
-                    <td className="py-3 text-slate-300">{issue.severity}</td>
-                    <td className="py-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusStyle(issue.status)}`}>
-                        {issue.status}
-                      </span>
+                    <td className="py-4 text-slate-300 text-sm">{issue.ward}</td>
+                    <td className="py-4 text-slate-300 text-sm">{issue.category}</td>
+                    <td className="py-4 text-slate-300 text-sm">{issue.severity}</td>
+                    <td className="py-4 text-center">
+                      <PremiumBadge type={issue.status} className="text-xs" />
                     </td>
-                    <td className="py-3 text-slate-300">{reportedName}</td>
-                    <td className="py-3 text-slate-300">{assignedName}</td>
-                    <td className="py-3 text-center">
+                    <td className="py-4 text-slate-300 text-sm">{reportedName}</td>
+                    <td className="py-4 text-slate-300 text-sm">{assignedName}</td>
+                    <td className="py-4 text-center">
                       <select
                         value={assigning[issue._id] ? '__loading__' : ''}
                         disabled={assigning[issue._id] || officials.length === 0}
@@ -259,17 +252,17 @@ export default function AdminDashboard() {
                             e.target.value = '';
                           }
                         }}
-                        className="input input-xs w-full bg-slate-800"
+                        className="w-full py-2 px-3 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
                       >
-                        <option value="">Assign…</option>
+                        <option value="" className="text-slate-500">Assign…</option>
                         {officials.map((o) => (
-                          <option key={o.value} value={o.value}>
+                          <option key={o.value} value={o.value} className="text-slate-300">
                             {o.label}
                           </option>
                         ))}
                       </select>
                     </td>
-                    <td className="py-3 text-center">
+                    <td className="py-4 text-center">
                       <select
                         value={statusing[issue._id] ? '__loading__' : issue.status}
                         disabled={statusing[issue._id]}
@@ -278,10 +271,10 @@ export default function AdminDashboard() {
                             handleStatusOverride(issue._id, e.target.value);
                           }
                         }}
-                        className="input input-xs w-full bg-slate-800"
+                        className="w-full py-2 px-3 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
                       >
                         {STATUSES.map((s) => (
-                          <option key={s} value={s}>
+                          <option key={s} value={s} className="text-slate-300">
                             {s}
                           </option>
                         ))}
@@ -291,79 +284,78 @@ export default function AdminDashboard() {
                 );
               })}
               {issues.length === 0 && (
-                <tr><td colSpan={9} className="py-8 text-center text-slate-500">No issues.</td></tr>
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-slate-500">No issues.</td>
+                </tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </PremiumCard>
 
       {/* User & Role Management */}
-      <div className="card">
-        <h3 className="font-semibold text-slate-200 mb-4 flex items-center gap-2">
-          <Edit3 size={16} strokeWidth={2} className="text-brand-400" />
-          User & Role Management
-        </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-800">
+      <PremiumCard className="p-0 animate-in fade-in duration-500 delay-200">
+        <div className="p-6 border-b border-slate-800/50">
+          <div className="flex items-center gap-2">
+            <Edit3 size={16} strokeWidth={2} className="text-brand-500" />
+            <h3 className="font-semibold text-slate-200">User & Role Management</h3>
+          </div>
+        </div>
+        <div className="overflow-x-auto p-4">
+          <table className="table-premium">
+            <thead>
               <tr>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Name</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Email</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Ward</th>
-                <th className="text-left pb-2 text-xs font-semibold text-slate-400">Role</th>
-                <th className="text-center pb-2 text-xs font-semibold text-slate-400">Update</th>
+                <th className="w-1/4">Name</th>
+                <th>Email</th>
+                <th>Ward</th>
+                <th className="text-center">Role</th>
+                <th className="text-center">Update role</th>
               </tr>
             </thead>
             <tbody>
               {(stats?.users || []).map((u) => (
-                <tr
-                  key={u._id}
-                  className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
-                >
-                  <td className="py-3 text-slate-300">{u.name}</td>
-                  <td className="py-3 text-slate-400 text-xs">{u.email}</td>
-                  <td className="py-3 text-slate-300">{u.ward}</td>
-                  <td className="py-3">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                <tr key={u._id} className="group">
+                  <td className="py-4 text-slate-300 text-sm">{u.name}</td>
+                  <td className="py-4 text-slate-500 text-xs">{u.email}</td>
+                  <td className="py-4 text-slate-300 text-sm">{u.ward}</td>
+                  <td className="py-4 text-center">
+                    <span className={`px-3 py-1 rounded-xl text-[10px] font-bold border ${
                       u.role === 'admin'
-                        ? 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+                        ? 'bg-rose-500/10 text-rose-300 border-rose-500/20'
                         : u.role === 'official'
-                          ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                          : 'bg-blue-500/10 text-blue-300 border-blue-500/30'
+                          ? 'bg-amber-500/10 text-amber-300 border-amber-500/20'
+                          : 'bg-blue-500/10 text-blue-300 border-blue-500/20'
                     }`}>
                       {u.role}
                     </span>
                   </td>
-                  <td className="py-3 text-center">
-                    <div className="flex gap-1">
-                      <select
-                        value={roleUpdating[u._id] ? '__loading__' : u.role}
-                        disabled={roleUpdating[u._id]}
-                        onChange={(e) => {
-                          if (e.target.value !== '__loading__') {
-                            handleRoleUpdate(u._id, e.target.value, u.ward);
-                          }
-                        }}
-                        className="input input-xs bg-slate-800"
-                      >
-                        {ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                  <td className="py-4 text-center">
+                    <select
+                      value={roleUpdating[u._id] ? '__loading__' : u.role}
+                      disabled={roleUpdating[u._id]}
+                      onChange={(e) => {
+                        if (e.target.value !== '__loading__') {
+                          handleRoleUpdate(u._id, e.target.value, u.ward);
+                        }
+                      }}
+                      className="w-full py-2 px-3 rounded-2xl border border-slate-700 bg-slate-900/50 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 transition-colors"
+                    >
+                      {ROLES.map((r) => (
+                        <option key={r} value={r} className="text-slate-300">
+                          {r}
+                        </option>
+                      ))}
+                    </select>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Changing a user's role to <b>official</b> enables them to update issues assigned to them.
+        <p className="px-6 py-4 text-[11px] text-slate-500 border-t border-slate-800/50">
+          Changing a user's role to <strong className="text-slate-300">official</strong> enables them to update issues assigned to them.
         </p>
-      </div>
+      </PremiumCard>
     </div>
   );
 }
