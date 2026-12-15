@@ -6,29 +6,33 @@ A full-stack MERN (MongoDB, Express.js, React, Node.js) web application built fo
 
 ## Live Demo
 
-**Vercel:** https://wardpulse-bengaluru.vercel.app  
-**Render:** [PASTE_RENDER_URL_HERE]
+- **Live App:** https://wardpulse-blr.vercel.app
+- **GitHub Repository:** https://github.com/JeevanRishiP/WardPulse-BLR
+- **Documentation:** [DOCUMENTATION.md](DOCUMENTATION.md)
+- **Test Report:** [TEST_REPORT.md](TEST_REPORT.md)
+- **Task Board:** [KANBAN_BOARD.md](KANBAN_BOARD.md)
 
-The same Express + React build ships as a single origin. On Vercel, `/api/*` runs as a serverless function and every other route serves the Vite SPA; on Render, Express serves `client/dist` directly. Both paths use the same MongoDB database and JWT secret.
+The Express API and React SPA ship as a single origin on **Vercel**: `vercel.json` builds `client/dist` (`npm run build`), serves static assets + SPA routes from `/`, and rewrites `/api/*` to the serverless Express handler in `api/index.js` backed by **MongoDB Atlas**.
 
 ## Seeded Demo Credentials
 
 Run `npm run seed` to populate the database, then log in with one-click demo buttons or manually:
 
-| Role | Email | Password | Ward |
-|------|-------|----------|------|
-| Citizen | citizen@wardpulse.blr | Demo@123 | Indiranagar |
-| Ward Official | official@wardpulse.blr | Demo@123 | Koramangala |
-| Ward Official 2 | official2@wardpulse.blr | Demo@123 | Whitefield |
-| Admin | admin@wardpulse.blr | Demo@123 | Central HQ |
+| Role | Email | Password | Ward | Key Permissions |
+|------|-------|----------|------|-----------------|
+| Citizen | `citizen@wardpulse.blr` | `Demo@123` | Indiranagar | Report issues, view/filter feed, toggle upvotes |
+| Ward Official | `official@wardpulse.blr` | `Demo@123` | Koramangala | View assigned queue & ward feed, update assigned issue status (`Open → In Progress → Resolved`) |
+| Ward Official 2 | `official2@wardpulse.blr` | `Demo@123` | Whitefield | View assigned queue & ward feed, update assigned issue status (`Open → In Progress → Resolved`) |
+| Admin | `admin@wardpulse.blr` | `Demo@123` | Central HQ | View platform KPIs & analytics, assign issues to officials, override status, manage user roles & wards |
 
 All demo accounts share password `Demo@123`.
 
 ## Tech Stack
 
-- **Server**: Node.js ESM, Express 4 (`^4.21.0`), Mongoose, bcryptjs (cost 10), jsonwebtoken, dotenv
-- **Client**: Vite, React 18, Tailwind CSS, React Router DOM, Lucide icons
-- **Deploy**: Vercel (serverless API + static SPA) or Render (single Node Web Service, `render.yaml`)
+- **Server**: Node.js ESM (`>=20.0.0`), Express 4 (`^4.21.0`), Mongoose (`^8.8.0`), bcryptjs (cost 10), jsonwebtoken, dotenv
+- **Client**: Vite 5, React 18, Tailwind CSS 3, React Router DOM 6, Lucide icons
+- **Database**: MongoDB Atlas
+- **Deploy**: Vercel (`vercel.json` + `api/index.js` serverless Express + Vite static SPA); `render.yaml` retained as single-service alternative
 
 ## Repository Layout
 
@@ -43,7 +47,8 @@ All demo accounts share password `Demo@123`.
 │   └── index.js              # Vercel handler → Express app
 ├── render.yaml               # Render single Web Service config
 ├── DOCUMENTATION.md          # Full submission documentation (5 roles)
-├── TEST_REPORT.md            # Auto-generated test results (committed after a run)
+├── KANBAN_BOARD.md           # 10-card sprint board mirror across 3 sprints
+├── TEST_REPORT.md            # Auto-generated test results (10/10 PASS)
 ├── server/
 │   ├── index.js              # Express entry, health, routes, SPA fallback
 │   ├── seed.js               # Idempotent seed script
@@ -126,38 +131,41 @@ npm start
 
 The repo includes `vercel.json` and `api/index.js`, so Vercel builds the client and serves the Express API as a serverless function:
 
-1. Import `JeevanRishiP/WardPulse-BLR` into Vercel (Framework: **Vite**, root directory: repo root).
-2. Add environment variables: `MONGO_URI`, `JWT_SECRET`, `NODE_ENV=production`. (`PORT` is not used on Vercel.)
-3. Deploy. Build command `npm run build` and output directory `client/dist` are already configured.
-4. Alias the production deployment to `wardpulse-bengaluru.vercel.app`.
-
-If the alias returns `DEPLOYMENT_NOT_FOUND`, the Vercel project or alias no longer exists — re-import the repo and redeploy with the environment variables above.
+1. Import `JeevanRishiP/WardPulse-BLR` into Vercel (Framework Preset: **Other**, Root Directory: `.`).
+2. Add environment variables: `MONGO_URI`, `JWT_SECRET`. (`NODE_ENV=production` is set automatically by Vercel; `PORT` is not used on Vercel.)
+3. Deploy. Build command `npm run build` and output directory `client/dist` are already configured in `vercel.json`.
+4. The production URL is `https://wardpulse-blr.vercel.app`.
 
 ## Root Scripts
 
 | Script | Command | Purpose |
 |--------|---------|---------|
-| `npm run dev` | `node server/index.js` | Start Express dev server |
-| `npm run build` | `cd client && npm install && npm run build` | Build Vite → `client/dist` |
+| `npm run dev` | `node server/index.js` | Start Express dev server (reads PORT from .env, default 5001) |
+| `npm run build` | `npm run build --workspace=client` | Build Vite → `client/dist` (uses client workspace, keeps devDeps) |
 | `npm start` | `node server/index.js` | Start production server |
-| `npm run seed` | `node server/seed.js` | Seed demo users + issues |
-| `npm test:api` | `node server/tests/verify.mjs` | Run RBAC + lifecycle test suite |
+| `npm run seed` | `node server/seed.js` | Seed demo users + issues (idempotent) |
+| `npm run test:api` | `node server/tests/verify.mjs` | Run RBAC + lifecycle test suite (optionally set BASE_URL) |
 
 ## Test Commands
 
 ```bash
 # Requires a valid MONGO_URI in .env
 npm run seed
-npm run test:api   # starts its own server on $PORT; keep that port free
+
+# Local test (starts own server on $PORT)
+npm run test:api
+
+# Or run against live production
+BASE_URL=https://wardpulse-blr.vercel.app npm run test:api
 ```
 
-If your dev server is already using `PORT`, run the suite on a free port:
+If your dev server is already using `PORT`, run the local suite on a free port:
 
 ```bash
 PORT=5055 npm run test:api
 ```
 
-`npm run test:api` starts/stops its own server instance, runs 10 end-to-end checks (health, 401/403 RBAC, registration privilege-escalation block, login, full civic lifecycle create→upvote→assign→resolve, admin stats, cleanup), prints a summary, and writes `TEST_REPORT.md`.
+`npm run test:api` runs 10 end-to-end checks (health, 401/403 RBAC, registration privilege-escalation block, login, full civic lifecycle create→upvote→assign→resolve, admin stats, cleanup), prints a summary, and writes `TEST_REPORT.md`.
 
 ## Architecture Summary
 

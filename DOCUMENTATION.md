@@ -13,10 +13,10 @@ The five roles and how each was honored:
 | Role | Responsibility in this project | Evidence in repo |
 |------|-------------------------------|------------------|
 | **Pre-Development Lead** | Problem definition, personas, requirements, RBAC matrix, architecture & ER diagrams | `DOCUMENTATION.md` (Pre-Development Lead section) |
-| **Scrum Master** | Sprint planning, Kanban board, role-task mapping, timestamped worklog | `DOCUMENTATION.md` (Scrum Master section) |
+| **Scrum Master** | Sprint planning, Kanban board, role-task mapping, timestamped worklog | `DOCUMENTATION.md` (Scrum Master section), `KANBAN_BOARD.md` |
 | **Back-End Engineer** | Mongoose models, Express API, JWT auth, RBAC middleware, seed script | `/server` (models, middleware, routes, index.js, seed.js) |
 | **Front-End Engineer** | React + Tailwind UI, 1-click demo login, three role-gated dashboards | `/client/src` (pages, components, context, api) |
-| **QA & Deployer** | Automated RBAC/lifecycle test suite, TEST_REPORT.md, single-origin Render deploy | `server/tests/verify.mjs`, `TEST_REPORT.md`, `render.yaml`, root build config |
+| **QA & Deployer** | Automated RBAC/lifecycle test suite, TEST_REPORT.md, Vercel production deploy | `server/tests/verify.mjs`, `TEST_REPORT.md`, `vercel.json`, root build config |
 
 ---
 
@@ -32,7 +32,7 @@ Bengaluru's civic agencies (BBMP for roads/garbage/streetlights; BWSSB for water
 - Allow officials to transition issues through `Open → In Progress → Resolved` with resolution notes.
 - Allow admins to assign officials, override status, and manage user roles.
 
-WardPulse BLR closes this gap with role-based access control (citizen / official / admin), ward-scoped dashboards, SLA-aware status transitions, and a single-origin production deploy.
+WardPulse BLR closes this gap with role-based access control (citizen / official / admin), ward-scoped dashboards, SLA-aware status transitions, and a single-origin production deploy on Vercel.
 
 ### Target Wards (Bengaluru)
 
@@ -80,14 +80,14 @@ Koramangala, Indiranagar, Whitefield, Yelahanka, Jayanagar, Malleswaram, HSR Lay
 | ID | Requirement |
 |----|-------------|
 | NF1 | Express 4 (pinned `^4.21.0`); no Express 5 (SPA PathError avoidance). |
-| NF2 | Single-origin production: Express serves `client/dist`, SPA fallback `index.html`. |
-| NF3 | Dev proxy: Vite reads `PORT` from the root `.env` and proxies `/api` → `http://localhost:$PORT` (default 5000). |
+| NF2 | Single-origin production: Express serves `client/dist`, SPA fallback `index.html` (Render); Vercel serves SPA via `vercel.json` rewrites. |
+| NF3 | Dev proxy: Vite reads `PORT` from the root `.env` and proxies `/api` → `http://localhost:$PORT` (default 5001). |
 | NF4 | Env-driven: `MONGO_URI`, `JWT_SECRET`, `PORT` via dotenv. |
 | NF5 | Passwords hashed with `bcryptjs` cost 10; never stored/returned plain. |
 | NF6 | JWT access tokens (7-day expiry); `Authorization: Bearer` header. |
 | NF7 | Proper HTTP status codes: 200, 201, 400, 401, 403, 404, 409, 500. |
 | NF8 | Idempotent seed script (upserts demo users; seeds issues only if empty). |
-| NF9 | Zero-dependency automated test suite (`fetch` + `assert`) writing TEST_REPORT.md. |
+| NF9 | Zero-dependency automated test suite (`fetch` + `assert`) writing TEST_REPORT.md; supports `BASE_URL` for live deployment testing. |
 | NF10 | Dark-mode-first responsive UI (Tailwind, Lucide icons). |
 
 ---
@@ -195,34 +195,17 @@ erDiagram
 
 ### 3-Sprint Plan
 
-**Sprint 1 — Discovery, Schema & Kanban**
-- Define problem scope, personas, categories, wards.
-- Design Mongoose `User` and `Issue` schemas with validation.
-- Define RBAC matrix and endpoint contracts.
-- Set up monorepo scaffold, `.env.example`, `.gitignore`, `render.yaml`.
-- Deliverable: Repo scaffold + architecture docs.
-
-**Sprint 2 — Core Express API, JWT & RBAC**
-- Implement `User` and `Issue` models (bcryptjs cost 10).
-- Implement auth routes (register/login/me) with JWT.
-- Implement `protect` and `authorize(...roles)` middleware.
-- Implement issue lifecycle routes (list, create, upvote, assign, status).
-- Implement admin routes (stats, user role management).
-- Write idempotent `seed.js` (4 demo users + 8 Bengaluru issues).
-- Deliverable: Fully tested backend API.
-
-**Sprint 3 — React Role UI, Automated QA & Production Deploy**
-- Build dark-mode React + Tailwind frontend with Vite.
-- Build AuthPage with 1-click demo login, Navbar, role-gated dashboards.
-- Configure Vite `/api` proxy to `http://localhost:5000`.
-- Configure Express single-origin build serving `client/dist`.
-- Write `server/tests/verify.mjs` (10 RBAC + lifecycle checks) → `TEST_REPORT.md`.
-- Deploy to Render via `render.yaml`; verify build (`npm run build`) exits 0.
-- Deliverable: Full MERN app + docs + tests.
+| Sprint | Timeframe | Sprint Goal | Completed Deliverables |
+|--------|-----------|-------------|------------------------|
+| **Sprint 1** | Dec 13–14, 2026 | Discovery, Schema & Repo Setup | Problem scope, personas, RBAC matrix, Mermaid ER/architecture diagrams, monorepo workspaces, `.env.example`, `render.yaml` |
+| **Sprint 2** | Dec 14–15, 2026 | Core Express API, JWT & RBAC | `User` & `Issue` Mongoose models, bcrypt + JWT auth, `protect`/`authorize` middleware, issue lifecycle & admin analytics APIs, idempotent `seed.js` |
+| **Sprint 3** | Dec 15–16, 2026 | React Role Dashboards, Automated QA & Vercel Release | Bengaluru Editorial UI, Citizen/Official/Admin dashboards, `vercel.json` + `api/index.js` deployment, `verify.mjs` 10/10 live QA pass, `TEST_REPORT.md`, `KANBAN_BOARD.md` |
 
 ---
 
-### Kanban Board (task list mapped to the 5 roles)
+### Kanban Board (Task Board Breakdown Mapped to the 5 Roles)
+
+Full 10-card sprint board is also mirrored in [`KANBAN_BOARD.md`](KANBAN_BOARD.md).
 
 | ID | Task | Role | Status |
 |----|------|------|--------|
@@ -235,54 +218,30 @@ erDiagram
 | K7 | React scaffold, Tailwind dark theme, Lucide icons | Front-End | Done |
 | K8 | AuthPage + 1-click demo login + Navbar | Front-End | Done |
 | K9 | Citizen/Official/Admin role dashboards | Front-End | Done |
-| K10 | Toast feedback + expired-token handling | Front-End / QA | Done |
-| K11 | Vite proxy + Express single-origin build | QA & Deployer | Done |
-| K12 | render.yaml for single Render Web Service | QA & Deployer | Done |
-| K13 | Automated test suite verify.mjs (10 checks) | QA & Deployer | Done |
-| K14 | TEST_REPORT.md generation | QA & Deployer | Done |
-| K15 | Build verification (`npm run build` exits 0) | QA & Deployer | Done |
-| K16 | DOCUMENTATION.md + README.md | All roles | Done |
+| K10 | Toast feedback + ToastProvider fix | Front-End / QA | Done |
+| K11 | Vite proxy (port 5001) + Express single-origin build + `vercel.json` | QA & Deployer | Done |
+| K12 | `render.yaml` for single Render Web Service (alternative) | QA & Deployer | Done |
+| K13 | Automated test suite `verify.mjs` (10 checks, `BASE_URL` + DB teardown) | QA & Deployer | Done |
+| K14 | Live `TEST_REPORT.md` generation (10/10 PASS on Vercel) | QA & Deployer | Done |
+| K15 | Build verification (`NODE_ENV=production npm run build` exits 0) | QA & Deployer | Done |
+| K16 | `DOCUMENTATION.md` + `README.md` + `KANBAN_BOARD.md` | All roles | Done |
 | K17 | Role-tagged Git commits | Scrum Master | Done |
 
 ---
 
-### Detailed Timestamped Worklog (categorized by all 5 roles)
+### Role-by-Role Worklog Table (Mapped to Real Git Commits)
 
-**Pre-Development Lead**
-- [2026-12-14] Defined Bengaluru civic-grievance problem statement, agencies (BBMP/BWSSB), categories, wards.
-- [2026-12-14] Authored user personas, functional/non-functional requirements, RBAC permission matrix.
-- [2026-12-14] Created Mermaid architecture + ER diagrams.
-- [2026-12-14] Wrote Pre-Development Lead section of DOCUMENTATION.md.
-
-**Scrum Master**
-- [2026-12-14] Planned 3-sprint roadmap; built Kanban board mapped to 5 roles.
-- [2026-12-14] Maintained timestamped worklog; enforced role-tagged commit discipline.
-- [2026-12-14] Wrote Scrum Master section of DOCUMENTATION.md.
-
-**Back-End Engineer**
-- [2026-12-14] Scaffolded `/server` with ESM + Express 4, dotenv, Mongoose.
-- [2026-12-14] Implemented `User` model (bcryptjs cost 10, toJSON strips passwordHash) and `Issue` model (statusHistory, indexes).
-- [2026-12-14] Implemented `protect` + `authorize(...roles)` middleware (401/403).
-- [2026-12-14] Implemented auth routes (register/login/me) and issue routes (list/create/upvote/assign/status).
-- [2026-12-14] Implemented admin routes (stats, user role management).
-- [2026-12-14] Wrote idempotent `seed.js` (4 demo accounts + 8 Bengaluru issues).
-- [2026-12-14] Wrote `/server/index.js` with health check, API routes, production static serving + SPA fallback.
-
-**Front-End Engineer**
-- [2026-12-14] Scaffolded `/client` with Vite + React + Tailwind CSS (dark-mode-first).
-- [2026-12-14] Built `api.js` fetch client, `AuthContext`, `ToastContext`.
-- [2026-12-14] Built `AuthPage` with login/register toggle and 1-click demo login buttons.
-- [2026-12-14] Built `Navbar` (app name, user name/ward, role badge, logout).
-- [2026-12-14] Built Citizen, Official, Admin role-gated dashboards with forms, feeds, status transitions, KPIs, master table, user management.
-- [2026-12-14] Configured `vite.config.js` `/api` proxy to `http://localhost:5000`.
-
-**QA & Deployer**
-- [2026-12-14] Wrote `server/tests/verify.mjs` — 10 end-to-end RBAC + lifecycle checks using native `fetch`/`assert`.
-- [2026-12-14] Configured root `package.json` scripts (dev/build/start/seed/test:api).
-- [2026-12-14] Created `render.yaml` for single Node Web Service on Render.
-- [2026-12-14] Verified `npm run build` exits 0 (Vite/Tailwind production build).
-- [2026-12-14] Wrote `TEST_REPORT.md` generator into the test suite.
-- [2026-12-14] Wrote `DOCUMENTATION.md` and `README.md`.
+| Date | Role | Completed Work & Deliverables | Git Commit(s) |
+|------|------|-------------------------------|---------------|
+| 2026-12-14 | **Pre-Development Lead** | Defined BBMP/BWSSB civic problem scope, target wards, categories, personas, functional/non-functional requirements, RBAC matrix, and Mermaid diagrams | `9809970`, `3231316` |
+| 2026-12-14 | **Scrum Master** | Structured 3-sprint plan, Kanban task list, timestamped worklog, and role-tagged commit convention | `0a267db`, `3231316` |
+| 2026-12-14 | **Back-End Developer** | Built `User` & `Issue` Mongoose schemas, `bcryptjs` hashing, JWT auth (`/api/auth/*`), `protect`/`authorize` RBAC, issue lifecycle (`/api/issues/*`), admin stats/role management (`/api/admin/*`), and idempotent `seed.js` | `7cd7dc4`, `0337e07`, `3231316` |
+| 2026-12-14 | **Front-End Developer** | Scaffolded React 18 + Vite + Tailwind app, `AuthContext`, `ToastContext`, `AuthPage` with 1-click demo login, `Navbar`, and Citizen/Official/Admin dashboards | `da073f8`, `3231316` |
+| 2026-12-14 | **Tester / Deployer** | Built unified single-origin Express + Vite build, `render.yaml`, and 10-check automated E2E suite `server/tests/verify.mjs` generating `TEST_REPORT.md` | `5052ddd`, `b5c41f2`, `3231316` |
+| 2026-12-15 | **Back-End / Deployer** | Added `api/index.js` serverless handler, cached `connectDB()` in `server/index.js`, and migrated `vercel.json` to `buildCommand` + `outputDirectory` + rewrites | `1c1a91c`, `0e5653f`, `e931225` |
+| 2026-12-15 | **Front-End Developer** | Redesigned UI with glassmorphism and then rebuilt into Bengaluru Editorial design system; fixed `ToastProvider` render crash; configured Vite proxy port | `0e5653f`, `e5dd1b0`, `ef72edd`, `e931225` |
+| 2026-12-16 | **Tester / Deployer** | Fixed workspace build (`npm run build --workspace=client`) so `NODE_ENV=production` preserves Vite; seeded MongoDB Atlas; verified 10/10 live tests on `https://wardpulse-blr.vercel.app` | `b13dd68`, `HEAD` |
+| 2026-12-16 | **Scrum Master** | Created `KANBAN_BOARD.md`, audited `README.md`, `DOCUMENTATION.md`, and `TEST_REPORT.md` against live production | `HEAD` |
 
 ---
 
@@ -317,22 +276,22 @@ erDiagram
 
 ### Deployment Architecture
 
-- **Vercel (primary)**: `vercel.json` rewrites `/api/*` to the `api/index.js` serverless handler and serves the built SPA for all other routes. Set `MONGO_URI`, `JWT_SECRET`, `NODE_ENV=production`.
+- **Vercel (primary)**: `vercel.json` rewrites `/api/*` to the `api/index.js` serverless handler and serves the built SPA for all other routes. Set `MONGO_URI`, `JWT_SECRET` in Vercel Environment Variables (Production + Preview). `NODE_ENV=production` is set automatically; `PORT` is not used.
 - **Render (alternative)**: single Web Service via `render.yaml` (single-origin; zero CORS).
-- `buildCommand: npm install && npm run build` — installs server + client deps, builds Vite to `client/dist`.
+- `buildCommand: npm run build` — installs server + client deps, builds Vite to `client/dist` (uses workspace build to preserve devDeps).
 - `startCommand: npm start` — runs `node server/index.js`.
 - In production (`NODE_ENV=production`), Express serves `client/dist` statically and returns `index.html` for all non-`/api/*` routes (SPA fallback).
 - Zero CORS issues: API and SPA share the same origin on both platforms.
-- Dev: `npm run dev` starts server on `PORT` (default 5000); Vite reads the root `.env` and proxies `/api` to that same port.
+- Dev: `npm run dev` starts server on `PORT` (default 5001); Vite reads the root `.env` and proxies `/api` to that same port.
 
 ### Demo Walkthrough Script
 
-1. **Deploy** to Vercel (import the repo, set `MONGO_URI`, `JWT_SECRET`, `NODE_ENV=production`) or Render via `render.yaml`; set the same variables in the dashboard.
-2. **Seed** the database: `npm run seed` (creates 4 demo accounts + 8 Bengaluru issues).
-3. **Citizen**: Click "Demo Citizen" on the login page → lands on Citizen Dashboard → report a new issue → upvote an issue → filter by ward/category/status.
-4. **Ward Official**: Click "Demo Ward Official" → Official Dashboard → view assigned queue → move an issue `Open → In Progress → Resolved` with a resolution note.
-5. **Admin**: Click "Demo Admin" → Admin Dashboard → view KPIs + ward/category breakdown → assign an official to an issue via the master table → override status → manage user roles in the User table.
-6. **QA**: Run `npm run test:api` → 10 checks execute → results written to `TEST_REPORT.md`.
+1. **Live App**: Open https://wardpulse-blr.vercel.app (or deploy via `vercel.json` with `MONGO_URI` and `JWT_SECRET` set in Vercel Environment Variables).
+2. **Seed** the database: `npm run seed` (idempotent — creates 4 demo accounts + 8 Bengaluru issues).
+3. **Citizen**: Click **Citizen** under "Or enter as demo" on `/login` → lands on Citizen Dashboard → report a new issue → upvote an issue → filter by ward/category/status.
+4. **Ward Official**: Click **Ward official** → Official Dashboard → view assigned queue → move an issue `Open → In Progress → Resolved` with a resolution note.
+5. **Admin**: Click **Administrator** → Admin Dashboard → view KPIs + ward/category breakdown → assign an official to an issue via the master table → override status → manage user roles in the User table.
+6. **QA**: Run `BASE_URL=https://wardpulse-blr.vercel.app npm run test:api` → 10 checks execute (10/10 PASS) → results written to [`TEST_REPORT.md`](TEST_REPORT.md).
 
 ---
 
