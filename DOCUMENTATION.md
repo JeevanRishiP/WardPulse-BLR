@@ -81,7 +81,7 @@ Koramangala, Indiranagar, Whitefield, Yelahanka, Jayanagar, Malleswaram, HSR Lay
 |----|-------------|
 | NF1 | Express 4 (pinned `^4.21.0`); no Express 5 (SPA PathError avoidance). |
 | NF2 | Single-origin production: Express serves `client/dist`, SPA fallback `index.html` (Render); Vercel serves SPA via `vercel.json` rewrites. |
-| NF3 | Dev proxy: Vite reads `PORT` from the root `.env` and proxies `/api` → `http://localhost:$PORT` (default 5001). |
+| NF3 | Dev proxy: Vite reads `PORT` from the root `.env` and proxies `/api` → `http://localhost:$PORT` (default 5000; this machine uses 5001). |
 | NF4 | Env-driven: `MONGO_URI`, `JWT_SECRET`, `PORT` via dotenv. |
 | NF5 | Passwords hashed with `bcryptjs` cost 10; never stored/returned plain. |
 | NF6 | JWT access tokens (7-day expiry); `Authorization: Bearer` header. |
@@ -282,7 +282,7 @@ Full 10-card sprint board is also mirrored in [`KANBAN_BOARD.md`](KANBAN_BOARD.m
 - `startCommand: npm start` — runs `node server/index.js`.
 - In production (`NODE_ENV=production`), Express serves `client/dist` statically and returns `index.html` for all non-`/api/*` routes (SPA fallback).
 - Zero CORS issues: API and SPA share the same origin on both platforms.
-- Dev: `npm run dev` starts server on `PORT` (default 5001); Vite reads the root `.env` and proxies `/api` to that same port.
+- Dev: `npm run dev` starts server on `PORT` (default 5000; this machine uses 5001); Vite reads the root `.env` and proxies `/api` to that same port.
 
 ### Demo Walkthrough Script
 

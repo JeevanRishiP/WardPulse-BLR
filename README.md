@@ -140,7 +140,7 @@ The repo includes `vercel.json` and `api/index.js`, so Vercel builds the client 
 
 | Script | Command | Purpose |
 |--------|---------|---------|
-| `npm run dev` | `node server/index.js` | Start Express dev server (reads PORT from .env, default 5001) |
+| `npm run dev` | `node server/index.js` | Start Express dev server (reads PORT from .env, default 5000) |
 | `npm run build` | `npm run build --workspace=client` | Build Vite → `client/dist` (uses client workspace, keeps devDeps) |
 | `npm start` | `node server/index.js` | Start production server |
 | `npm run seed` | `node server/seed.js` | Seed demo users + issues (idempotent) |
