@@ -32,10 +32,43 @@ import {
 const STATUSES = ['Open', 'In Progress', 'Resolved'];
 const ROLES = ['citizen', 'official', 'admin'];
 
+function BreakdownSkeleton() {
+  const rows = [
+    { label: 96, value: 74 },
+    { label: 120, value: 58 },
+    { label: 82, value: 46 },
+    { label: 108, value: 34 },
+    { label: 90, value: 24 },
+  ];
+
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      {rows.map((row) => (
+        <div key={row.label}>
+          <div className="flex items-center justify-between gap-3">
+            <span
+              className="h-2.5 animate-pulse rounded-full bg-white/[0.07]"
+              style={{ width: `${row.label}px` }}
+            />
+            <span className="h-2 w-8 animate-pulse rounded-full bg-white/[0.05]" />
+          </div>
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.04]">
+            <div
+              className="h-full animate-pulse rounded-full bg-white/[0.09]"
+              style={{ width: `${row.value}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const { user } = useAuth();
   const { show } = useToast();
   const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(false);
   const [assigning, setAssigning] = useState({});
@@ -47,12 +80,15 @@ export default function AdminDashboard() {
     loadIssues();
   }, []);
 
-  const loadStats = async () => {
+  const loadStats = async ({ silent = false } = {}) => {
+    if (!silent) setStatsLoading(true);
     try {
       const data = await api.get('/admin/stats');
       setStats(data);
     } catch (e) {
       show(e.message || 'Failed to load stats', 'error');
+    } finally {
+      if (!silent) setStatsLoading(false);
     }
   };
 
@@ -108,7 +144,7 @@ export default function AdminDashboard() {
     setRoleUpdating((prev) => ({ ...prev, [id]: true }));
     try {
       await api.patch(`/admin/users/${id}/role`, { role, ward });
-      await loadStats();
+      await loadStats({ silent: true });
       show('User role updated', 'success');
     } catch (e) {
       show(e.message || 'Role update failed', 'error');
@@ -146,7 +182,7 @@ export default function AdminDashboard() {
             <span className="dot-live" />
             Admin oversight
             <span className="text-mist-600">·</span>
-            {stats?.totalUsers ?? 0} users
+            {statsLoading ? 'Syncing live data' : `${stats?.totalUsers ?? 0} users`}
             <span className="text-mist-600">·</span>
             8 wards
           </p>
@@ -178,28 +214,28 @@ export default function AdminDashboard() {
         <StatCard
           inverse
           label="Total issues"
-          value={totalIssues}
+          value={statsLoading ? '—' : totalIssues}
           icon={Target}
-          hint={`${closureRate}% closure rate across the city`}
+          hint={statsLoading ? 'Syncing the city ledger…' : `${closureRate}% closure rate across the city`}
           className="animate-in"
         />
         <StatCard
           label="Open"
-          value={byStatusMap.Open ?? 0}
+          value={statsLoading ? '—' : byStatusMap.Open ?? 0}
           icon={CircleDot}
           hint="Awaiting first action"
           className="animate-in stagger-1"
         />
         <StatCard
           label="In progress"
-          value={byStatusMap['In Progress'] ?? 0}
+          value={statsLoading ? '—' : byStatusMap['In Progress'] ?? 0}
           icon={Timer}
           hint="Active ward cases"
           className="animate-in stagger-2"
         />
         <StatCard
           label="Resolved"
-          value={resolvedCount}
+          value={statsLoading ? '—' : resolvedCount}
           icon={CheckCircle2}
           hint="Closed with a note"
           className="animate-in stagger-3"
@@ -222,23 +258,29 @@ export default function AdminDashboard() {
           </div>
 
           <div className="mt-6 space-y-3.5">
-            {wardRows.map(([ward, count]) => (
-              <div key={ward}>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[12.5px] text-mist-300">{ward}</span>
-                  <span className="font-mono text-[10px] text-mist-500">
-                    {count} <span className="text-mist-600">·</span>{' '}
-                    {Math.round((count / Math.max(totalIssues, 1)) * 100)}%
-                  </span>
-                </div>
-                <Progress
-                  value={totalIssues ? (count / totalIssues) * 100 : 0}
-                  className="mt-1.5"
-                />
-              </div>
-            ))}
-            {wardRows.length === 0 && (
-              <p className="py-6 text-center text-[12px] text-mist-500">No ward data yet.</p>
+            {statsLoading ? (
+              <BreakdownSkeleton />
+            ) : (
+              <>
+                {wardRows.map(([ward, count]) => (
+                  <div key={ward}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[12.5px] text-mist-300">{ward}</span>
+                      <span className="font-mono text-[10px] text-mist-500">
+                        {count} <span className="text-mist-600">·</span>{' '}
+                        {Math.round((count / Math.max(totalIssues, 1)) * 100)}%
+                      </span>
+                    </div>
+                    <Progress
+                      value={totalIssues ? (count / totalIssues) * 100 : 0}
+                      className="mt-1.5"
+                    />
+                  </div>
+                ))}
+                {wardRows.length === 0 && (
+                  <p className="py-6 text-center text-[12px] text-mist-500">No ward data yet.</p>
+                )}
+              </>
             )}
           </div>
         </PremiumCard>
@@ -257,26 +299,32 @@ export default function AdminDashboard() {
           </div>
 
           <div className="mt-6 space-y-3.5">
-            {categoryRows.map(([category, count]) => (
-              <div key={category}>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[12.5px] text-mist-300">{category}</span>
-                  <span className="font-mono text-[10px] text-mist-500">
-                    {count} <span className="text-mist-600">·</span>{' '}
-                    {Math.round((count / Math.max(totalIssues, 1)) * 100)}%
-                  </span>
-                </div>
-                <Progress
-                  value={totalIssues ? (count / totalIssues) * 100 : 0}
-                  tone="coral"
-                  className="mt-1.5"
-                />
-              </div>
-            ))}
-            {categoryRows.length === 0 && (
-              <p className="py-6 text-center text-[12px] text-mist-500">
-                No category data yet.
-              </p>
+            {statsLoading ? (
+              <BreakdownSkeleton />
+            ) : (
+              <>
+                {categoryRows.map(([category, count]) => (
+                  <div key={category}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[12.5px] text-mist-300">{category}</span>
+                      <span className="font-mono text-[10px] text-mist-500">
+                        {count} <span className="text-mist-600">·</span>{' '}
+                        {Math.round((count / Math.max(totalIssues, 1)) * 100)}%
+                      </span>
+                    </div>
+                    <Progress
+                      value={totalIssues ? (count / totalIssues) * 100 : 0}
+                      tone="coral"
+                      className="mt-1.5"
+                    />
+                  </div>
+                ))}
+                {categoryRows.length === 0 && (
+                  <p className="py-6 text-center text-[12px] text-mist-500">
+                    No category data yet.
+                  </p>
+                )}
+              </>
             )}
           </div>
         </PremiumCard>
@@ -445,7 +493,7 @@ export default function AdminDashboard() {
           </div>
           <span className="badge-premium badge-neutral">
             <Users size={10} />
-            {stats?.totalUsers ?? 0} users
+            {statsLoading ? 'Loading…' : `${stats?.totalUsers ?? 0} users`}
           </span>
         </div>
 
@@ -466,49 +514,66 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody>
-              {(stats?.users || []).map((entry) => (
-                <tr key={entry._id}>
-                  <td>
-                    <div className="flex items-center gap-3">
-                      <Avatar name={entry.name} size="sm" />
-                      <span className="text-[12.5px] font-medium text-cream">{entry.name}</span>
-                      {entry._id === user?._id && (
-                        <span className="badge-premium badge-neutral">You</span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="font-mono text-[10.5px] text-mist-500">{entry.email}</td>
-                  <td className="text-[12px]">{entry.ward}</td>
-                  <td className="text-center">
-                    <RoleBadge role={entry.role} />
-                  </td>
-                  <td>
-                    <select
-                      value={roleUpdating[entry._id] ? '__loading__' : entry.role}
-                      disabled={roleUpdating[entry._id]}
-                      onChange={(e) => {
-                        if (e.target.value !== '__loading__') {
-                          handleRoleUpdate(entry._id, e.target.value, entry.ward);
-                        }
-                      }}
-                      className="select-inline min-w-[110px]"
-                    >
-                      {roleUpdating[entry._id] && <option value="__loading__">Updating…</option>}
-                      {ROLES.map((role) => (
-                        <option key={role} value={role}>
-                          {role}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-              {(stats?.users || []).length === 0 && (
+              {statsLoading ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-[12px] text-mist-500">
-                    No users loaded.
+                  <td colSpan={5} className="py-10 text-center">
+                    <span className="inline-flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.14em] text-mist-500">
+                      <RefreshCw size={12} className="animate-spin text-lime-400" />
+                      Loading people &amp; permissions
+                    </span>
                   </td>
                 </tr>
+              ) : (
+                <>
+                  {(stats?.users || []).map((entry) => (
+                    <tr key={entry._id}>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <Avatar name={entry.name} size="sm" />
+                          <span className="text-[12.5px] font-medium text-cream">
+                            {entry.name}
+                          </span>
+                          {entry._id === user?._id && (
+                            <span className="badge-premium badge-neutral">You</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="font-mono text-[10.5px] text-mist-500">{entry.email}</td>
+                      <td className="text-[12px]">{entry.ward}</td>
+                      <td className="text-center">
+                        <RoleBadge role={entry.role} />
+                      </td>
+                      <td>
+                        <select
+                          value={roleUpdating[entry._id] ? '__loading__' : entry.role}
+                          disabled={roleUpdating[entry._id]}
+                          onChange={(e) => {
+                            if (e.target.value !== '__loading__') {
+                              handleRoleUpdate(entry._id, e.target.value, entry.ward);
+                            }
+                          }}
+                          className="select-inline min-w-[110px]"
+                        >
+                          {roleUpdating[entry._id] && (
+                            <option value="__loading__">Updating…</option>
+                          )}
+                          {ROLES.map((role) => (
+                            <option key={role} value={role}>
+                              {role}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                  {(stats?.users || []).length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-[12px] text-mist-500">
+                        No users loaded.
+                      </td>
+                    </tr>
+                  )}
+                </>
               )}
             </tbody>
           </table>
